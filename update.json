@@ -1,11 +1,11 @@
 {
-  "version": "3.1.32",
-  "notes": "FewType 3.1.32",
-  "pub_date": "2026-12-06T17:04:31+08:00",
+  "version": "3.1.33",
+  "notes": "FewType 3.1.33",
+  "pub_date": "2026-12-06T18:00:21+08:00",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRai9nZUhWVzZvakxkU3psb3VIMWNwSVo4dUVDR2lqSndwcEFTcitGTGY2MlB3R0pVZW9ZWE8vK0U4eHlBOWdxQzBMTkdMZzRjQ09ORXdGbjIrWWQwNXlqbElXOGZwc1FvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTQ3ODcxCWZpbGU6RmV3VHlwZV8zLjEuMzJfeDY0LXNldHVwLmV4ZQp2WWpLdkR4N1lZUEI2ckFvMlZWd2VJa2hxUW5pMHY1NWNRSTllZmEvWEk1bUFNVy90ZlRHVktZMk1YNGlDZWMrdGZ4OVhhOG9PT3NCU2I0dTduZ1BBUT09Cg==",
-      "url": "https://github.com/Ray1979ANYWAY/FewType/releases/download/v3.1.32/FewType_3.1.32_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRai9nZUhWVzZvakNFSUEvYksvclZUcitKekdGN2tLZFE0ZjFWY1V1czNMbm5IUWQwM2N2OHljZUpKbHVoZ01icUtHQzVMaTZnOXQ2MGp4YlJnMC8xVjRjalpiUFJMZXdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTUxMjIxCWZpbGU6RmV3VHlwZV8zLjEuMzNfeDY0LXNldHVwLmV4ZQpZOVVhNlBmRFZKTitGcjUzS09URDAva1Ywa1Z4eVVsOW9nZXJhZUN0YjhiRkxMbTc5UFQ3SGd6bmwzMDJ0QitIR3N4Y2Y4cWlIQTFDY2xCaWNGeWhBdz09Cg==",
+      "url": "https://github.com/Ray1979ANYWAY/FewType/releases/download/v3.1.33/FewType_3.1.33_x64-setup.exe"
     }
   }
 }
