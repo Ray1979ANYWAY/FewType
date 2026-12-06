@@ -1,11 +1,11 @@
 {
-  "version": "3.1.31",
-  "notes": "FewType 3.1.31: chunking keeps thousands separators (58,348) intact for all ebook platforms; extension 1.4.2.",
-  "pub_date": "2026-10-13T20:50:28+08:00",
+  "version": "3.1.32",
+  "notes": "FewType 3.1.32",
+  "pub_date": "2026-12-06T17:04:31+08:00",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRai9nZUhWVzZvak9QemRLV2dmbk1sQUxyTk1kQ3hzYVJaMVpsUStRdGt0Y01HOXcvREhmalo4V2F4em5Wd2lBZUw1b1RBL0xxTXlESWFzRnU4bVpBaHE1SUdUWE1ZcmdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkxODk1ODI4CWZpbGU6RmV3VHlwZV8zLjEuMzFfeDY0LXNldHVwLmV4ZQpTQUdoTGFDZi9LU3lyTUlTbEpSbCtTV3Y0R1hxUHpyQWhxMlRlbzVBL0FEWVk0TkpXK3pSVXl4cnZJYlhwWnh1bStCWTIxRTVFb2xuVW5HWDhVMkFEdz09Cg==",
-      "url": "https://github.com/Ray1979ANYWAY/FewType/releases/download/v3.1.31/FewType_3.1.31_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRai9nZUhWVzZvakxkU3psb3VIMWNwSVo4dUVDR2lqSndwcEFTcitGTGY2MlB3R0pVZW9ZWE8vK0U4eHlBOWdxQzBMTkdMZzRjQ09ORXdGbjIrWWQwNXlqbElXOGZwc1FvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTQ3ODcxCWZpbGU6RmV3VHlwZV8zLjEuMzJfeDY0LXNldHVwLmV4ZQp2WWpLdkR4N1lZUEI2ckFvMlZWd2VJa2hxUW5pMHY1NWNRSTllZmEvWEk1bUFNVy90ZlRHVktZMk1YNGlDZWMrdGZ4OVhhOG9PT3NCU2I0dTduZ1BBUT09Cg==",
+      "url": "https://github.com/Ray1979ANYWAY/FewType/releases/download/v3.1.32/FewType_3.1.32_x64-setup.exe"
     }
   }
 }
