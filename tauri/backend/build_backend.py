@@ -28,6 +28,9 @@ args = [
     "--console",
     "--clean",
     "--noconfirm",
+    "--distpath", str(ROOT / "dist"),
+    "--workpath", str(ROOT / "build"),
+    "--specpath", str(ROOT),
     # 引擎模块所在目录（provider.py / stt_engine.py / volcengine_asr.py / normalize.py）
     "--paths", str(ENGINE_DIR),
     "--paths", str(API_DIR),
