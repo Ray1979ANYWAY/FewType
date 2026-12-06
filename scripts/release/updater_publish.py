@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tauri 版发布必做步骤 #5：签名 setup → 重写 update.json → 上传 release → push master。
+r"""Tauri 版发布必做步骤 #5：签名 setup → 重写 update.json → 上传 release → push master。
 【强制】每次发布 Tauri 新版必须运行本脚本，否则已装用户收不到更新（历史教训：3.1.27~3.1.29 漏跑，update.json 停在 3.1.26，检查更新失效一个多月）。
 用法：python scripts\release\updater_publish.py 3.1.31
 前置：tauri build 已产出 <setup>；release tag v<VER> 已创建（本脚本不建 release）。
