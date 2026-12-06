@@ -62,12 +62,35 @@
     return true;
   }
 
-  // 不同书用的渲染引擎不一样（观察到至少两套：一套段落带 "scribe_body" 之类的 class，
-  // 一套段落只有 "ocean-sliced-element" 属性、没有语义 class，标题用原生 <h1>~<h6>）。
-  // 靠记 class 名字没法跨书复用，改成认标签本身：正文终归是 <p>，标题终归是 <h1>~<h6> 或整段加粗。
-  // li 必须纳入：Play Books 的书里有序列表（<ol><li>）的列表项正文被放在 <li> 里，
-  // 如果只认 <p>，整条列表会被漏提取（朗读时"1. 2. 3. 4."整段跳过）。
-  const SELECTOR = "p, li, h1, h2, h3, h4, h5, h6";
+  // 不同书用的渲染引擎与排版规范不一样：
+  // 1. 标准正文终归是 <p>，标题终归是 <h1>~<h6>；
+  // 2. Play Books 有序/无序列表项的正文被放在 <li> 里；
+  // 3. 导语/引言/边栏/引用框/说明卡片常用 <blockquote>, <aside>, <div class="lead">, <div class="callout"> 等容器；
+  // 4. 定义列表 <dt>/<dd>、代码/预格式化文本 <pre>。
+  // 注意：div/blockquote/aside 既可能作为叶子正文块（如 <div class="lead">导语</div>），
+  // 也可能作为外层包装容器（如 <div class="chapter"><p>...</p></div>）。
+  // 必须通过 isLeafSpeakableBlock 过滤掉含有块级子元素的父容器，仅提取真正承载正文的叶子块，
+  // 彻底杜绝外层容器与内部段落重复提取导致的"朗读两遍"现象。
+  const SELECTOR = "p, li, h1, h2, h3, h4, h5, h6, blockquote, aside, div, dd, dt, pre";
+  const BLOCK_CHILD_SELECTOR = "p, li, h1, h2, h3, h4, h5, h6, blockquote, aside, div, dd, dt, pre, table";
+
+  function isLeafSpeakableBlock(el) {
+    if (!el || !el.tagName) return false;
+    const tag = el.tagName.toLowerCase();
+    if (/^(h[1-6]|dd|dt|pre)$/.test(tag)) {
+      return true;
+    }
+    if (tag === "p") {
+      return true;
+    }
+    if (tag === "li") {
+      return !el.querySelector("p");
+    }
+    if (tag === "div" || tag === "blockquote" || tag === "aside") {
+      return !el.querySelector(BLOCK_CHILD_SELECTOR);
+    }
+    return false;
+  }
 
   // 中文/英文的句子和段落，几乎必然以这类"收尾符号"结束。如果一段提取出来的文字结尾不是
   // 这些符号，大概率是被硬切了（mergeSplitFragments 会把这类碎片合并），
@@ -114,17 +137,18 @@
       return;
     }
 
-    if (tag === "li") {
+    if (tag === "li" || (tag === "p" && el.parentElement && el.parentElement.tagName.toLowerCase() === "li")) {
       // 有序/无序列表项：Play Books 渲染列表时序号由浏览器 ::marker 伪元素生成，
       // DOM 的 textContent 里拿不到"1."，需要手动补上，否则朗读时编号会被跳过。
       // 书内文本如果已经自带"1. "（个别书直接把序号写进内容），就不重复加。
       let prefix = "";
-      const parent = el.parentElement;
+      const li = tag === "li" ? el : el.parentElement;
+      const parent = li.parentElement;
       if (parent) {
         const pt = parent.tagName.toLowerCase();
         if (pt === "ol") {
           const siblings = Array.from(parent.children).filter((c) => c.tagName.toLowerCase() === "li");
-          const idx = siblings.indexOf(el);
+          const idx = siblings.indexOf(li);
           if (idx >= 0 && !/^\d+[\.、．]\s*/.test(text)) {
             const start = parseInt(parent.getAttribute("start") || "1", 10);
             prefix = String(start + idx) + ". ";
@@ -137,7 +161,8 @@
       return;
     }
 
-    // 走到这里说明是 <p>。判断是否为"整段被加粗包裹"的小标题写法（比如 scribe_bold 那种）
+    // 正文块（<p>、<div>、<blockquote>、<aside>、<pre>、<dd>、<dt> 等）：
+    // 判断是否为"整段被加粗包裹"的小标题写法（比如 scribe_bold 那种）
     const onlyChild = el.children.length === 1 ? el.children[0] : null;
     const boldClassNames = ["scribe_bold"]; // 目前只见过这一种，遇到新书再补充
     const isBoldWrapped =
@@ -145,7 +170,12 @@
       boldClassNames.some((c) => onlyChild.classList.contains(c)) &&
       onlyChild.textContent.replace(/\s+/g, " ").trim() === text;
 
-    const isCallout = el.classList.contains("scribe_callout-body");
+    const isCallout =
+      tag === "blockquote" ||
+      tag === "aside" ||
+      el.classList.contains("scribe_callout-body") ||
+      /(^|\s|_|-)(callout|lead|quote|epigraph|pullquote|sidebar|tip|notice)(\s|_|-|$)/i.test(el.className || "") ||
+      (el.closest && !!el.closest("blockquote, aside, [class*='callout'], [class*='lead'], [class*='quote'], [class*='epigraph']"));
 
     // 口号式短段落识别：不以任何标点结尾、且内容较短（≤20字），单独成块，
     // 不和前后正文合并。典型场景："战争即和平 / 自由即奴役 / 无知即力量。"那种
@@ -260,7 +290,10 @@
     const seen = new Set();
     const result = [];
     activeRenderedPages.forEach((rp) => {
-      rp.querySelectorAll(SELECTOR).forEach((el) => pushParagraph(result, seen, el));
+      rp.querySelectorAll(SELECTOR).forEach((el) => {
+        if (!isLeafSpeakableBlock(el)) return;
+        pushParagraph(result, seen, el);
+      });
     });
     return result.length > 0 ? mergeSplitFragments(result) : null;
   }
@@ -277,6 +310,7 @@
     const elements = [];
     activeRenderedPages.forEach((rp) => {
       rp.querySelectorAll(SELECTOR).forEach((el) => {
+        if (!isLeafSpeakableBlock(el)) return;
         if (seen.has(el)) return;
         const before = data.length;
         pushParagraph(data, seen, el);
@@ -446,9 +480,9 @@
     const startNode = range.startContainer;
     const startOffset = range.startOffset;
 
-    // 从选中起点向上找它所在的正文元素（跟提取用同一套 SELECTOR 对齐）
+    // 从选中起点向上找它所在的正文元素（严格对齐 extracted.elements）
     let targetEl = startNode.nodeType === Node.ELEMENT_NODE ? startNode : startNode.parentElement;
-    while (targetEl && !targetEl.matches(SELECTOR)) {
+    while (targetEl && !extracted.elements.includes(targetEl)) {
       targetEl = targetEl.parentElement;
     }
     if (!targetEl) return null;
@@ -564,9 +598,11 @@
       try {
         const active = getActiveRenderedPageScopes();
         for (const rp of active) {
-          const firstEl = rp.querySelector(SELECTOR);
-          if (firstEl && firstEl.getBoundingClientRect) {
-            return Math.max(0, Math.round(firstEl.getBoundingClientRect().left));
+          const els = rp.querySelectorAll(SELECTOR);
+          for (const el of els) {
+            if (isLeafSpeakableBlock(el) && el.getBoundingClientRect) {
+              return Math.max(0, Math.round(el.getBoundingClientRect().left));
+            }
           }
         }
       } catch (e) {}

@@ -16,7 +16,7 @@
 
 import { logEvent, textPreview } from "./diagnostics.js";
 import { chunkTextByWords } from "./chunking.js";
-import { sendToOffscreen } from "./offscreen-client.js";
+import { sendToOffscreen, hasActivePlaybackContext } from "./offscreen-client.js";
 
 // ---- 章节内容缓存：每个 tabId 存一份最新采集到的整章数据 ----
 function chapterKey(tabId) {
@@ -502,10 +502,7 @@ export function handleWereadMessage(message, sender, sendResponse) {
       (async () => {
         const state = await getReadingState();
         if (state.isReading) {
-          const contexts = await chrome.runtime.getContexts({
-            contextTypes: ["OFFSCREEN_DOCUMENT"],
-          });
-          if (contexts.length === 0) {
+          if (!(await hasActivePlaybackContext())) {
             const reset = await setReadingState({ ...DEFAULT_STATE });
             sendResponse(reset);
             return;

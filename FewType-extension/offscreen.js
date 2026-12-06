@@ -410,7 +410,34 @@ function seekBy(delta) {
   player.currentTime = Math.max(0, Math.min(player.duration, player.currentTime + delta));
 }
 
-chrome.runtime.onMessage.addListener((message) => {
+function exportPlaybackState(detach) {
+  const snapshot = {
+    ok: true,
+    chunks: chunks.slice(),
+    currentIndex: Math.max(0, currentIndex),
+    voice: currentVoice,
+    rate: currentRate,
+    isPaused: player.paused,
+    hasActive: chunks.length > 0 && !ranDry,
+  };
+  if (detach) {
+    // 切换输出端（电脑 -> 手机）时中止本地拉取与声音，但保留书页现有高亮
+    abortAllPending();
+    sessionId++;
+    srcEpoch++;
+    ranDry = false;
+    consecutiveFailures = 0;
+    chunks = [];
+    currentIndex = -1;
+    pending = new Map();
+    player.pause();
+    player.removeAttribute("src");
+    player.load();
+  }
+  return snapshot;
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "OFFSCREEN_PLAY") {
     // 重开朗读前先走一遍 stopPlayback：它除了清空内部状态，还会发一条
     // HIGHLIGHT_CHUNK(text:null) 通知 content 侧重置高亮锚点（lastEndChar）。
@@ -432,5 +459,8 @@ chrome.runtime.onMessage.addListener((message) => {
     setRate(message.rate);
   } else if (message.type === "OFFSCREEN_SEEK") {
     seekBy(message.delta);
+  } else if (message.type === "OFFSCREEN_EXPORT_STATE") {
+    sendResponse(exportPlaybackState(Boolean(message.detach)));
+    return true;
   }
 });

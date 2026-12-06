@@ -3220,3 +3220,120 @@ flowchart TD
 #### 2.4 零感知本地数据库存储（无需手动刷新）
 - 该机制完全利用 `chrome.storage.local` 高速本地键值存储，在用户点击切换音色的毫秒瞬间完成持久化，下次打开毫秒级读取恢复。
 - 用户在日常使用中 **100% 自动无感运行**，完全无需手动刷新扩展或网页。
+
+---
+
+## 2026-11-15 Google Play Books / Koodo 朗读跳过导语框/引言块（`<div class="lead">` / `<blockquote>`）Bug 彻底根治
+
+### 背景
+
+用户在 Google Play Books 朗读电子书（如《认知决定命运-孙宇晨×邵艾伦四小时对谈-脱水版》）时反馈：
+每章开头的导语/引言金黄色框（如第 5 章：`主持人要求“不用解释，就指五条方向”。孙宇晨照办了，但每条都给了理由：判断标准只有一条——哪个领域有大量数据等着被 AI 处理。`）**在朗读时会被直接路过、不朗读**。
+
+### 根因排查
+
+1. **选择器遗漏非标准段落标签**：
+   - `content-playbooks.js` 与 `content-koodo.js` 中的正文选择器为：
+     ```javascript
+     const SELECTOR = "p, li, h1, h2, h3, h4, h5, h6";
+     ```
+   - 检查该书原 XHTML 源码发现，该导语框使用的是：
+     ```html
+     <div class="lead">主持人要求“不用解释，就指五条方向”。孙宇晨照办了，但每条都给了理由：判断标准只有一条——哪个领域有大量数据等着被 AI 处理。</div>
+     ```
+   - 内部为直接文本，**没有任何 `<p>` 标签**。
+   - `querySelectorAll(SELECTOR)` 匹配不到 `div.lead`，导致每一章的导语全部被物理遗漏，朗读流直接从标题跳到后续对话正文。
+
+2. **不能简单将 `div` 塞进 `SELECTOR` 的陷阱（重复朗读风险）**：
+   - 电子书中存在大量层级包装容器，例如：
+     ```html
+     <div class="ch-head">
+       <p class="chnum">CHAPTER 05</p>
+       <h1 class="ch-title">五条赛道与人均诺贝尔奖</h1>
+     </div>
+     ```
+   - 若简单粗暴将 `div` 塞入 `SELECTOR`，`div.ch-head` 会先被提取一次（包含其下全部文字），随后 `<p>` 和 `<h1>` 又各被提取一次，导致**整段标题被重复朗读两遍**；若有全页的大容器 `div`，更会引发整页文字重读的灾难。
+   - 必须精准识别：**只有当 `div` / `blockquote` / `aside` 内部没有嵌套其它块级元素时，它才是承载正文的“叶子正文块”**。
+
+### 核心修改措施（扩展 1.4.8）
+
+1. **引入叶子块级元素过滤机制（`isLeafSpeakableBlock`）**：
+   - 扩展选择器支持：
+     ```javascript
+     const SELECTOR = "p, li, h1, h2, h3, h4, h5, h6, blockquote, aside, div, dd, dt, pre";
+     const BLOCK_CHILD_SELECTOR = "p, li, h1, h2, h3, h4, h5, h6, blockquote, aside, div, dd, dt, pre, table";
+     ```
+   - 新增 `isLeafSpeakableBlock(el)` 函数：
+     - 原生纯文本标签（`p, h1..h6, dd, dt, pre`）直接放行；
+     - 列表项 `li`：若内部无 `<p>` 则由自身提取；若内部嵌套了 `<p>` 则由 `<p>` 提取，同时列表序号前缀按需补全；
+     - 容器标签（`div, blockquote, aside`）：检查 `!el.querySelector(BLOCK_CHILD_SELECTOR)`，只放行内部无嵌套块级元素的纯叶子块。
+   - 在 `extractCurrentPageText`、`extractWithElements`、`getFrameVisualLeft`（Play Books）以及 `extractChapterText`、`buildHighlightIndex`（Koodo）中全面接入该过滤。
+
+2. **全覆盖 Callout 语义分类**：
+   - 原代码仅匹配 `scribe_callout-body`。现扩展为：
+     ```javascript
+     const isCallout =
+       tag === "blockquote" ||
+       tag === "aside" ||
+       el.classList.contains("scribe_callout-body") ||
+       /(^|\s|_|-)(callout|lead|quote|epigraph|pullquote|sidebar|tip|notice)(\s|_|-|$)/i.test(el.className || "") ||
+       (el.closest && !!el.closest("blockquote, aside, [class*='callout'], [class*='lead'], [class*='quote'], [class*='epigraph']"));
+     ```
+   - 赋予此类导语/引言/说明框独立的 `"callout"` 块类型，保证在 `background-playbooks.js` 的分段逻辑中不与上方的章节时间戳或下方的对话主体发生粘连，作为独立意群朗读。
+
+3. **起点精准定位修复（`findSelectionStartIndex`）**：
+   - 原代码使用 `while (targetEl && !targetEl.matches(SELECTOR))`，在非标准标签或复杂嵌套时存在断层。
+   - 改造为严格向上溯源至已提取元素列表：
+     ```javascript
+     while (targetEl && !extracted.elements.includes(targetEl)) {
+       targetEl = targetEl.parentElement;
+     }
+     ```
+   - 确保用户用鼠标在此类框选引言内随意圈选文字时，均能 100% 精确起播并高亮。
+
+4. **双端双线严格同步**：
+   - 同步修复 `FewType-extension/content-playbooks.js` 与 `content-koodo.js`；
+   - 版本号升至 `1.4.8`；
+   - 同步拷贝至 `FewType-tk` 仓库保持两线完全对称。
+
+### 验证
+
+1. 提取模拟脚本全面跑通《认知决定命运》全书 16 个章节，每一章的 `<div class="lead">` 均被 100% 精确提取（共 16 处，0 遗漏）；
+2. 容器层 `<div class="ch-head">` 等成功被过滤，无任何重复读取；
+3. 插图容器 `<div class="card">` 与分隔线 `<div class="tp-rule">` 均正常过滤不发音；
+4. 针对《人的行为》（米塞斯著）等另外两本大型 EPUB 实测，5131 项与 6558 项内容提取全部正常，0 回归。
+
+
+## 微信读书未划选朗读遇标题误跳过修复（2026-11-15）
+
+### 问题现象与根因剖析
+
+- **问题现象**：
+  在微信读书（`weread.qq.com`）中，用户未划选文字直接点击朗读时，若当前页面/视口开头是章节标题（如 `CHAPTER 05`、`五条赛道与人均诺贝尔奖`、`第一章 宇宙的起源`），朗读会误从标题后或第一个标点后开始读，导致标题首字甚至整个标题被跳过。
+- **根因剖析**：
+  1. **初衷逻辑**：为避免用户在正文翻页或中间视口未划选起播时读到上一页截断的半句断裂处，代码设计了“向后寻找第一个大标点，从标点后开始朗读”的机制；
+  2. **标题特例失效**：遇到当前页开头即为标题时，说明本页是从全新章节/小节开始，前面根本不存在上一页遗留的断句。但原逻辑中：
+     - **Canvas 翻页/定位模式（`findViewportSentenceStart`）**：`skipFirstLine` 仅在前 100 字符内检查了一次第 0 行，当整章缓存了多页或者位于第 2 页之后时，`charIndex[0]` 并不是当前视口的首行；且如果首行为英文大写/短标签（如 `CHAPTER 05`）未超过正文字号 1.2 倍，判定直接为 false；随后进入了标点查找循环，把整个标题乃至下一个正文段的首个标点前文字全部跳过；
+     - **DOM 滚动定位模式（`findViewportStartFromDom`）**：完全没有标题检测，获取视口首行后直接跑向标点查找循环；
+     - **索引漂移隐患**：原 `rebuildTextAndNotify` 在标题后插入 `\u0001`，但 `fullText` 映射为 2 个字符（`。\uE000`），导致 `charIndex` 与 `fullText` 长度不一致（产生 1~N 个字符的偏移），影响高亮与切片对齐；并且重复声明了 `const MAJOR_PUNCT_RE`。
+
+### 修复方案
+
+1. **精准行级标题检测（`isTitle` / `isHeading`）**：
+   - 提取行文本与正文字号 `bodySizeForTitle`；
+   - 综合三维特征识别标题行：
+     1. 字号特征：行字号大于正文字号 15%（或显著大于下一行）；
+     2. 正则特征：匹配 `TITLE_HEADING_RE`（支持中文章节 `第X章/节/回/卷/讲/课`、英文 `Chapter/Section/Part`、数字序号 `1. / 1、`、中文序号 `一、`、前言/引言/结语/后记/目录等前缀），且长度 <= 40，且末尾不为句末标点；
+     3. 标记所有标题字符 `c.isHeading = true`。
+2. **1:1 虚拟停顿字符对齐**：
+   - 标题后插入虚拟标点 `。`（若无标点）与私有区停顿符 `\uE000`；
+   - 每项作为独立的虚拟字符进入 `charIndex`，使 `charIndex.length === fullText.length` 100% 严格一致，彻底消除索引漂移。
+3. **视口起点（Canvas 模式）即时拦截**：
+   - 在 `findViewportSentenceStart` 定位到 `firstVisible` 后，立即提取本行完整文本与字号；
+   - 若 `isHeadingByFlag || isHeadingBySize || isHeadingByPattern`，判定当前页为标题开头；
+   - 立即返回 `firstVisible`，直接从标题首字开始朗读并保留标题停顿，绝不向后跳过标点。
+4. **视口起点（DOM 模式）对齐**：
+   - 在 `findViewportStartFromDom` 中接入正则、字号与 `charIndex.isHeading` 校验，首行为标题时立即返回 `searchPos`。
+5. **消除语法冲突与 companion 同步**：
+   - 移除重复声明的 `MAJOR_PUNCT_RE`，修复 `secondLineSize` 引用；
+   - 同步至 `d:\Documents\FewType-tk\FewType-extension\content-weread-main.js`。

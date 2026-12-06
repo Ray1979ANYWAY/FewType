@@ -11,6 +11,12 @@ import { handlePlaybooksMessage } from "./background-playbooks.js";
 import { handleKoodoMessage } from "./background-koodo.js";
 import { handleWereadMessage } from "./background-weread.js";
 import { voxResolveBridgeUrl } from "./bridge-url.js";
+import {
+  enableRemoteMode,
+  getRemoteStatus,
+  initRemoteBridge,
+  switchRemoteToLocal,
+} from "./remote-client.js";
 
 function detectPlatformFromUrl(url) {
   if (!url) return null;
@@ -52,6 +58,17 @@ async function getActivePlatform() {
 async function setActivePlatform(platform) {
   await chrome.storage.session.set({ [ACTIVE_PLATFORM_KEY]: platform });
 }
+
+initRemoteBridge({
+  onPlaybackEvent: async (msg) => {
+    const platform = await getActivePlatform();
+    dispatch(platform, msg, {}, () => {});
+  },
+  onControlCommand: async (type, extra = {}) => {
+    const platform = await getActivePlatform();
+    dispatch(platform, { type, ...extra }, {}, () => {});
+  },
+});
 
 // 这两类消息代表"用户现在正在看的这个标签页"，需要重新查询当前激活标签页
 // 来判断平台；其中 START_READING 还要把这次选定的平台记下来，供后续的
@@ -96,6 +113,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case "CLEAR_DIAG_LOG": {
       clearDiagnosticLog();
       sendResponse({ ok: true });
+      return true;
+    }
+
+    case "GET_REMOTE_STATUS": {
+      getRemoteStatus()
+        .then((res) => sendResponse(res))
+        .catch((e) => sendResponse({ ok: false, error: e.message || String(e) }));
+      return true;
+    }
+
+    case "ENABLE_REMOTE_MODE": {
+      enableRemoteMode()
+        .then((res) => sendResponse(res))
+        .catch((e) => sendResponse({ ok: false, error: e.message || String(e) }));
+      return true;
+    }
+
+    case "SWITCH_TO_LOCAL_MODE": {
+      switchRemoteToLocal(message)
+        .then((res) => sendResponse(res))
+        .catch((e) => sendResponse({ ok: false, error: e.message || String(e) }));
       return true;
     }
   }

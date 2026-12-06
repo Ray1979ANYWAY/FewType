@@ -25,8 +25,32 @@
   }
 
   const IFRAME_SELECTOR = "iframe#kookit-iframe";
-  // li 必须纳入：Koodo 渲染的有序/无序列表项在 <li> 里，只认 <p> 会整条漏提取
-  const SELECTOR = "p, li, h1, h2, h3, h4, h5, h6";
+  // 不同书用的渲染引擎与排版规范不一样：
+  // 1. 标准正文终归是 <p>，标题终归是 <h1>~<h6>；
+  // 2. Koodo 有序/无序列表项的正文被放在 <li> 里；
+  // 3. 导语/引言/边栏/引用框/说明卡片常用 <blockquote>, <aside>, <div class="lead">, <div class="callout"> 等容器；
+  // 4. 定义列表 <dt>/<dd>、代码/预格式化文本 <pre>。
+  // 必须通过 isLeafSpeakableBlock 过滤掉含有块级子元素的父容器，仅提取真正承载正文的叶子块，杜绝重复提取。
+  const SELECTOR = "p, li, h1, h2, h3, h4, h5, h6, blockquote, aside, div, dd, dt, pre";
+  const BLOCK_CHILD_SELECTOR = "p, li, h1, h2, h3, h4, h5, h6, blockquote, aside, div, dd, dt, pre, table";
+
+  function isLeafSpeakableBlock(el) {
+    if (!el || !el.tagName) return false;
+    const tag = el.tagName.toLowerCase();
+    if (/^(h[1-6]|dd|dt|pre)$/.test(tag)) {
+      return true;
+    }
+    if (tag === "p") {
+      return true;
+    }
+    if (tag === "li") {
+      return !el.querySelector("p");
+    }
+    if (tag === "div" || tag === "blockquote" || tag === "aside") {
+      return !el.querySelector(BLOCK_CHILD_SELECTOR);
+    }
+    return false;
+  }
 
   // DOM 结构诊断：输出当前 kookit-iframe 的数量 / id 和 iframe body 的文本概况。
   // 用于定位"高亮索引章节 ≠ 朗读/选中章节"的根因——可能是多 iframe（content 只
@@ -100,16 +124,17 @@
       return true;
     }
 
-    if (tag === "li") {
+    if (tag === "li" || (tag === "p" && el.parentElement && el.parentElement.tagName.toLowerCase() === "li")) {
       // 列表项：序号由浏览器 ::marker 伪元素渲染、不在 textContent 里，
       // 手动补上，否则朗读时编号被跳过；书内自带序号则不重复加。
       let prefix = "";
-      const parent = el.parentElement;
+      const li = tag === "li" ? el : el.parentElement;
+      const parent = li.parentElement;
       if (parent) {
         const pt = parent.tagName.toLowerCase();
         if (pt === "ol") {
           const siblings = Array.from(parent.children).filter((c) => c.tagName.toLowerCase() === "li");
-          const idx = siblings.indexOf(el);
+          const idx = siblings.indexOf(li);
           if (idx >= 0 && !/^\d+[\.、．]\s*/.test(text)) {
             const start = parseInt(parent.getAttribute("start") || "1", 10);
             prefix = String(start + idx) + ". ";
@@ -122,8 +147,14 @@
       return true;
     }
 
-    const isShortNopunct = !TERMINAL_PUNCTUATION.test(text) && Array.from(text).length <= SHORT_LINE_MAX;
-    result.push({ type: isShortNopunct ? "heading" : "body", text });
+    const isCallout =
+      tag === "blockquote" ||
+      tag === "aside" ||
+      /(^|\s|_|-)(callout|lead|quote|epigraph|pullquote|sidebar|tip|notice)(\s|_|-|$)/i.test(el.className || "") ||
+      (el.closest && !!el.closest("blockquote, aside, [class*='callout'], [class*='lead'], [class*='quote'], [class*='epigraph']"));
+
+    const isShortNopunct = !isCallout && !TERMINAL_PUNCTUATION.test(text) && Array.from(text).length <= SHORT_LINE_MAX;
+    result.push({ type: isShortNopunct ? "heading" : isCallout ? "callout" : "body", text });
     return true;
   }
 
@@ -153,6 +184,7 @@
     const data = [];
     const elements = [];
     doc.body.querySelectorAll(SELECTOR).forEach((el) => {
+      if (!isLeafSpeakableBlock(el)) return;
       if (pushParagraph(data, seen, el)) elements.push(el);
     });
 
@@ -358,9 +390,9 @@
     const startNode = range.startContainer;
     const startOffset = range.startOffset;
 
-    // 从选中起点向上找它所在的正文元素（跟提取用同一套 SELECTOR 对齐）
+    // 从选中起点向上找它所在的正文元素（严格对齐 extracted.elements）
     let targetEl = startNode.nodeType === Node.ELEMENT_NODE ? startNode : startNode.parentElement;
-    while (targetEl && !targetEl.matches(SELECTOR)) {
+    while (targetEl && !extracted.elements.includes(targetEl)) {
       targetEl = targetEl.parentElement;
     }
     if (!targetEl) return null;
@@ -470,6 +502,7 @@
     const seen = new Set();
     const pieces = [];
     doc.body.querySelectorAll(SELECTOR).forEach((el) => {
+      if (!isLeafSpeakableBlock(el)) return;
       if (seen.has(el)) return;
       seen.add(el);
       const { norm, map } = normalizeElementText(doc, el);

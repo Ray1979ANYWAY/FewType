@@ -73,6 +73,17 @@ const I18N = {
     vJaKeita: "日语男声 Keita",
     vKoSunHi: "韩语女声 SunHi",
     vKoInJoon: "韩语男声 InJoon",
+    phoneListen: "📱 手机听书",
+    switchToPc: "🔊 切回电脑",
+    remoteScanTip: "同 Wi-Fi 下用手机相机扫码，浏览器打开即可息屏走动听书。",
+    copyLink: "复制",
+    copiedLink: "已复制",
+    remoteWaiting: "等待手机扫码连接…",
+    remoteConnected: "手机已连接（可息屏走动）",
+    remoteNoIp: "未检测到可用局域网 IP",
+    remoteStarting: "正在开启手机听书…",
+    remoteSwitchedPc: "已切回电脑外放",
+    remoteFailed: (msg) => `手机听书失败：${msg}`,
   },
   "zh-TW": {
     title: "正文擷取預覽",
@@ -141,6 +152,17 @@ const I18N = {
     vJaKeita: "日語男聲 Keita",
     vKoSunHi: "韓語女聲 SunHi",
     vKoInJoon: "韓語男聲 InJoon",
+    phoneListen: "📱 手機聽書",
+    switchToPc: "🔊 切回電腦",
+    remoteScanTip: "同 Wi-Fi 下用手機相機掃碼，瀏覽器開啟即可息屏走動聽書。",
+    copyLink: "複製",
+    copiedLink: "已複製",
+    remoteWaiting: "等待手機掃碼連線…",
+    remoteConnected: "手機已連線（可息屏走動）",
+    remoteNoIp: "未偵測到可用區域網路 IP",
+    remoteStarting: "正在開啟手機聽書…",
+    remoteSwitchedPc: "已切回電腦外放",
+    remoteFailed: (msg) => `手機聽書失敗：${msg}`,
   },
   en: {
     title: "Text Extraction Preview",
@@ -209,6 +231,17 @@ const I18N = {
     vJaKeita: "Japanese Male Keita",
     vKoSunHi: "Korean Female SunHi",
     vKoInJoon: "Korean Male InJoon",
+    phoneListen: "📱 Phone",
+    switchToPc: "🔊 To PC",
+    remoteScanTip: "On the same Wi-Fi, scan with your phone camera to listen with screen off.",
+    copyLink: "Copy",
+    copiedLink: "Copied",
+    remoteWaiting: "Waiting for phone to connect…",
+    remoteConnected: "Phone connected (screen-off ready)",
+    remoteNoIp: "No LAN IP detected",
+    remoteStarting: "Starting phone speaker…",
+    remoteSwitchedPc: "Switched back to PC speaker",
+    remoteFailed: (msg) => `Phone speaker error: ${msg}`,
   },
   es: {
     title: "Vista previa del texto extraído",
@@ -277,6 +310,17 @@ const I18N = {
     vJaKeita: "Voz masculina en japonés Keita",
     vKoSunHi: "Voz femenina en coreano SunHi",
     vKoInJoon: "Voz masculina en coreano InJoon",
+    phoneListen: "📱 Móvil",
+    switchToPc: "🔊 Al PC",
+    remoteScanTip: "En el mismo Wi-Fi, escanea con la cámara del móvil para escuchar con pantalla apagada.",
+    copyLink: "Copiar",
+    copiedLink: "Copiado",
+    remoteWaiting: "Esperando conexión del móvil…",
+    remoteConnected: "Móvil conectado",
+    remoteNoIp: "No se detectó IP de red local",
+    remoteStarting: "Iniciando altavoz móvil…",
+    remoteSwitchedPc: "Audio devuelto al PC",
+    remoteFailed: (msg) => `Error del altavoz móvil: ${msg}`,
   },
   ja: {
     title: "抽出テキストのプレビュー",
@@ -345,6 +389,17 @@ const I18N = {
     vJaKeita: "日本語（男性）Keita",
     vKoSunHi: "韓国語（女性）SunHi",
     vKoInJoon: "韓国語（男性）InJoon",
+    phoneListen: "📱 スマホ",
+    switchToPc: "🔊 PCへ",
+    remoteScanTip: "同じWi-Fiでスマホのカメラから読み取ると、画面オフでも再生できます。",
+    copyLink: "コピー",
+    copiedLink: "コピー済",
+    remoteWaiting: "スマホの接続待ち…",
+    remoteConnected: "スマホ接続済み",
+    remoteNoIp: "LAN IPが見つかりません",
+    remoteStarting: "スマホ再生を準備中…",
+    remoteSwitchedPc: "PC再生に戻しました",
+    remoteFailed: (msg) => `スマホ再生エラー：${msg}`,
   },
   ko: {
     title: "텍스트 추출 미리보기",
@@ -413,6 +468,17 @@ const I18N = {
     vJaKeita: "일본어 남성 Keita",
     vKoSunHi: "한국어 여성 SunHi",
     vKoInJoon: "한국어 남성 InJoon",
+    phoneListen: "📱 폰 듣기",
+    switchToPc: "🔊 PC로",
+    remoteScanTip: "같은 Wi-Fi에서 휴대폰 카메라로 스캔하면 화면이 꺼져도 계속 재생됩니다.",
+    copyLink: "복사",
+    copiedLink: "복사됨",
+    remoteWaiting: "휴대폰 연결 대기 중…",
+    remoteConnected: "휴대폰 연결됨",
+    remoteNoIp: "LAN IP를 찾을 수 없습니다",
+    remoteStarting: "휴대폰 스피커 시작 중…",
+    remoteSwitchedPc: "PC 재생으로 전환됨",
+    remoteFailed: (msg) => `휴대폰 스피커 오류: ${msg}`,
   },
 };
 
@@ -1120,13 +1186,13 @@ function render(result) {
   list.innerHTML = "";
 
   if (!result || !result.data || result.data.length === 0) {
+    meta.hidden = false;
     meta.textContent = t("noText");
     return;
   }
 
-  meta.textContent = `${t("metaCount")(result.data.length)} · ${new Date(
-    result.updatedAt
-  ).toLocaleTimeString()} · ${result.url}`;
+  meta.hidden = true;
+  meta.textContent = "";
 
   // 书籍维度音色同步：已自定义音色则恢复记忆，新书则自动检测正文语言推荐默认音色
   syncBookVoicePreference(result);
@@ -1143,10 +1209,11 @@ function fetchLatest() {
   chrome.runtime.sendMessage({ type: "GET_LATEST_FOR_ACTIVE_TAB" }, render);
 }
 
-function setStatus(text, kind) {
+function setStatus(text, kind, tag = "") {
   const el = document.getElementById("status");
   el.textContent = text;
   el.className = "status" + (kind ? " " + kind : "");
+  el.dataset.tag = tag;
 }
 
 function syncButtons(state) {
@@ -1154,6 +1221,7 @@ function syncButtons(state) {
   const pauseResumeBtn = document.getElementById("pauseResume");
   const stopBtn = document.getElementById("stop");
   const light = document.getElementById("statusLight");
+  const statusEl = document.getElementById("status");
 
   const isReading = !!(state && state.isReading);
   const isPaused = !!(state && state.isPaused);
@@ -1167,14 +1235,16 @@ function syncButtons(state) {
   light.classList.remove("green", "red");
   if (isReading) {
     light.classList.add(connectionStatus === "error" ? "red" : "green");
-    setStatus(
-      isPaused
-        ? t("pausedStatus")
-        : connectionStatus === "error"
-        ? t("errorStatus")
-        : t("readingStatus"),
-      connectionStatus === "error" ? "error" : "ok"
-    );
+    if (connectionStatus === "error") {
+      setStatus(t("errorStatus"), "error", "readingError");
+    } else if (
+      statusEl &&
+      (statusEl.dataset.tag === "readingError" || statusEl.dataset.tag === "synthesizing")
+    ) {
+      setStatus("");
+    }
+  } else if (statusEl && statusEl.dataset.tag === "readingError") {
+    setStatus("");
   }
 }
 
@@ -1186,7 +1256,137 @@ function refreshReadingState() {
 
 function startPolling() {
   if (pollHandle) return;
-  pollHandle = setInterval(refreshReadingState, 2000);
+  pollHandle = setInterval(() => {
+    refreshReadingState();
+    refreshRemoteStatus();
+  }, 2000);
+}
+
+// ---- 局域网手机听书 UI 控制 ----
+const LAST_REMOTE_IP_KEY = "fewtypeLastRemoteIp";
+let currentRemoteState = { outputMode: "local", enabled: false, ips: [], port: 5011, token: "", phoneConnected: false };
+let lastRenderedQrUrl = "";
+
+function buildRemoteUrlForIp(ip) {
+  if (!ip || !currentRemoteState.port || !currentRemoteState.token) return "";
+  return `http://${ip}:${currentRemoteState.port}/remote?token=${currentRemoteState.token}`;
+}
+
+function renderRemoteQrAndUrl() {
+  const ipSel = document.getElementById("remoteIpSelect");
+  const urlEl = document.getElementById("remoteUrlText");
+  const canvas = document.getElementById("remoteQrCanvas");
+  if (!ipSel || !urlEl || !canvas) return;
+  const ip = ipSel.value;
+  const url = buildRemoteUrlForIp(ip);
+  if (!url) {
+    urlEl.textContent = t("remoteNoIp");
+    return;
+  }
+  urlEl.textContent = url;
+  if (url !== lastRenderedQrUrl && window.FewTypeQR) {
+    lastRenderedQrUrl = url;
+    window.FewTypeQR.renderQrToCanvas(canvas, url, { size: 128, quiet: 3 });
+  }
+}
+
+function syncRemoteUI(res) {
+  if (!res) return;
+  currentRemoteState = Object.assign({}, currentRemoteState, res);
+  const toggleBtn = document.getElementById("remoteToggle");
+  const panel = document.getElementById("remotePanel");
+  const connDot = document.getElementById("remoteConnDot");
+  const connText = document.getElementById("remoteConnText");
+  const ipSel = document.getElementById("remoteIpSelect");
+  if (!toggleBtn || !panel) return;
+
+  const isRemote = res.outputMode === "remote" && res.enabled;
+  toggleBtn.classList.toggle("active", isRemote);
+  toggleBtn.textContent = isRemote ? t("switchToPc") : t("phoneListen");
+  panel.hidden = !isRemote;
+
+  if (!isRemote) {
+    lastRenderedQrUrl = "";
+    return;
+  }
+
+  if (connDot && connText) {
+    connDot.classList.remove("green", "red");
+    if (res.phoneConnected) {
+      connDot.classList.add("green");
+      connText.textContent = t("remoteConnected");
+    } else {
+      connText.textContent = t("remoteWaiting");
+    }
+  }
+
+  const ips = Array.isArray(res.ips) ? res.ips : [];
+  if (ipSel) {
+    const prev = ipSel.value;
+    const sameList =
+      ipSel.options.length === ips.length &&
+      ips.every((ip, idx) => ipSel.options[idx].value === ip);
+    if (!sameList) {
+      ipSel.innerHTML = "";
+      ips.forEach((ip) => {
+        const opt = document.createElement("option");
+        opt.value = ip;
+        opt.textContent = ip;
+        ipSel.appendChild(opt);
+      });
+      if (prev && ips.includes(prev)) {
+        ipSel.value = prev;
+      } else {
+        chrome.storage.local.get(LAST_REMOTE_IP_KEY, (st) => {
+          const saved = st && st[LAST_REMOTE_IP_KEY];
+          if (saved && ips.includes(saved)) {
+            ipSel.value = saved;
+            renderRemoteQrAndUrl();
+          }
+        });
+      }
+    }
+  }
+  renderRemoteQrAndUrl();
+}
+
+function refreshRemoteStatus() {
+  chrome.runtime.sendMessage({ type: "GET_REMOTE_STATUS" }, (res) => {
+    if (chrome.runtime.lastError || !res) return;
+    syncRemoteUI(res);
+  });
+}
+
+function enableRemoteModeFromPopup() {
+  const toggleBtn = document.getElementById("remoteToggle");
+  if (toggleBtn) toggleBtn.disabled = true;
+  setStatus(t("remoteStarting"));
+  chrome.runtime.sendMessage({ type: "ENABLE_REMOTE_MODE" }, (res) => {
+    if (toggleBtn) toggleBtn.disabled = false;
+    if (chrome.runtime.lastError || !res || !res.ok) {
+      const msg = (res && res.error) || (chrome.runtime.lastError && chrome.runtime.lastError.message) || t("unknownError");
+      setStatus(t("remoteFailed")(msg), "error");
+      return;
+    }
+    syncRemoteUI(res);
+    refreshReadingState();
+  });
+}
+
+function switchToLocalModeFromPopup() {
+  const toggleBtn = document.getElementById("remoteToggle");
+  if (toggleBtn) toggleBtn.disabled = true;
+  chrome.runtime.sendMessage({ type: "SWITCH_TO_LOCAL_MODE", disable: true }, (res) => {
+    if (toggleBtn) toggleBtn.disabled = false;
+    if (chrome.runtime.lastError || !res || !res.ok) {
+      const msg = (res && res.error) || t("unknownError");
+      setStatus(t("remoteFailed")(msg), "error");
+      return;
+    }
+    syncRemoteUI({ outputMode: "local", enabled: false });
+    setStatus(t("remoteSwitchedPc"), "ok");
+    refreshReadingState();
+  });
 }
 
 function startReading() {
@@ -1198,7 +1398,7 @@ function startReading() {
     setStatus(t("noVoice"), "error");
     return;
   }
-  setStatus(t("synthesizing"));
+  setStatus(t("synthesizing"), "", "synthesizing");
   chrome.runtime.sendMessage({ type: "START_READING", voice, rate }, (result) => {
     if (!result || !result.ok) {
       const errorMsg = localizeError(result && result.error);
@@ -1296,6 +1496,17 @@ document.getElementById("refresh").addEventListener("click", fetchLatest);
 document.getElementById("start").addEventListener("click", startReading);
 document.getElementById("pauseResume").addEventListener("click", togglePauseResume);
 document.getElementById("stop").addEventListener("click", stopReading);
+document.getElementById("remoteToggle").addEventListener("click", () => {
+  if (currentRemoteState.outputMode === "remote" && currentRemoteState.enabled) {
+    switchToLocalModeFromPopup();
+  } else {
+    enableRemoteModeFromPopup();
+  }
+});
+document.getElementById("remoteIpSelect").addEventListener("change", (e) => {
+  chrome.storage.local.set({ [LAST_REMOTE_IP_KEY]: e.target.value });
+  renderRemoteQrAndUrl();
+});
 
 // 导出诊断日志：把 background.js 汇总的完整时间线（content/background/offscreen 三方事件）
 // 打包成一个文本文件下载下来，复现问题后把这个文件发出去，不用再分别打开三个不同的 devtools
@@ -1351,8 +1562,44 @@ loadVoices().then(async () => {
   }
   fetchLatest();
 });
+const SEEN_HINT_PAGES_KEY = "fewtypeSeenHintPages";
+
+async function maybeShowFirstOpenHint() {
+  const box = document.getElementById("refreshHintBox");
+  if (!box) return;
+  try {
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = tabs && tabs[0] ? tabs[0] : null;
+    const rawUrl = (tab && tab.url ? tab.url : "").split("#")[0];
+    const pageKey = tab && tab.id ? `${tab.id}|${rawUrl}` : rawUrl || "global";
+
+    const store = await chrome.storage.session.get(SEEN_HINT_PAGES_KEY);
+    const seen = Array.isArray(store[SEEN_HINT_PAGES_KEY]) ? store[SEEN_HINT_PAGES_KEY] : [];
+    if (seen.includes(pageKey)) {
+      box.hidden = true;
+      return;
+    }
+
+    const nextSeen = seen.concat(pageKey).slice(-50);
+    await chrome.storage.session.set({ [SEEN_HINT_PAGES_KEY]: nextSeen });
+
+    box.classList.remove("fading-out");
+    box.hidden = false;
+    setTimeout(() => {
+      box.classList.add("fading-out");
+      setTimeout(() => {
+        box.hidden = true;
+      }, 1550);
+    }, 8000);
+  } catch (e) {
+    box.hidden = true;
+  }
+}
+
 restoreLastRate();
 refreshReadingState();
+refreshRemoteStatus();
+maybeShowFirstOpenHint();
 startPolling();
 
 // 心跳：popup 打开时直接向本地桥接服务发送一次心跳，标记扩展在线。

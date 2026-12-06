@@ -1,7 +1,7 @@
 // Play Books 平台专属朗读逻辑，被 background.js 引入，通过 handlePlaybooksMessage 对外暴露
 import { logEvent, textPreview } from "./diagnostics.js";
 import { isCJKChar, isLatinLetter, isAsciiDigit, chunkTextByWords, endsWithAnyPunctuation } from "./chunking.js";
-import { ensureOffscreenDocument, sendToOffscreen } from "./offscreen-client.js";
+import { ensureOffscreenDocument, sendToOffscreen, hasActivePlaybackContext } from "./offscreen-client.js";
 
 // ---- 提取结果缓存：chrome.storage.session，扛得住 service worker 被回收重启 ----
 
@@ -641,9 +641,9 @@ async function stopReading() {
     // 会误报"没有可朗读的内容，先在书页里翻到有正文的一页"。
   }
   await setReadingState({ ...DEFAULT_STATE });
-  chrome.runtime.sendMessage({ type: "OFFSCREEN_STOP" }).catch(() => {
-    // offscreen 本来就不存在（比如陈旧状态被纠正、或者从没成功创建过），没什么好停的，忽略
-  });
+  if (await hasActivePlaybackContext()) {
+    sendToOffscreen({ type: "OFFSCREEN_STOP" }, 1).catch(() => {});
+  }
 }
 
 async function pauseReading() {
@@ -948,10 +948,7 @@ export function handlePlaybooksMessage(message, sender, sendResponse) {
           // state 存在 chrome.storage.session 里，只有整个浏览器关闭才会清空——
           // 如果上次朗读中途没点"停止"就关了浏览器/换了书，这里会留下一个"正在朗读"的
           // 陈旧状态，但播放器早就没了。打开 popup 时顺手核实一下，不一致就纠正回来。
-          const contexts = await chrome.runtime.getContexts({
-            contextTypes: ["OFFSCREEN_DOCUMENT"],
-          });
-          if (contexts.length === 0) {
+          if (!(await hasActivePlaybackContext())) {
             const reset = await setReadingState({ ...DEFAULT_STATE });
             sendResponse(reset);
             return;

@@ -22,7 +22,7 @@
 
 import { logEvent, textPreview } from "./diagnostics.js";
 import { chunkTextByWords, hasSpeakableContent } from "./chunking.js";
-import { sendToOffscreen } from "./offscreen-client.js";
+import { sendToOffscreen, hasActivePlaybackContext } from "./offscreen-client.js";
 
 // ---- 章节内容缓存：每个 tabId 存一份最新提取到的整章数据 ----
 function chapterKey(tabId) {
@@ -340,12 +340,9 @@ export function handleKoodoMessage(message, sender, sendResponse) {
       (async () => {
         const state = await getReadingState();
         if (state.isReading) {
-          // 跟 Play Books 一样的陈旧状态核实：offscreen document 早就没了，
+          // 跟 Play Books 一样的陈旧状态核实：offscreen document 早就没了（且未开启手机播放），
           // 但存储里还留着"正在朗读"的旧状态，这里顺手纠正回来。
-          const contexts = await chrome.runtime.getContexts({
-            contextTypes: ["OFFSCREEN_DOCUMENT"],
-          });
-          if (contexts.length === 0) {
+          if (!(await hasActivePlaybackContext())) {
             const reset = await setReadingState({ ...DEFAULT_STATE });
             sendResponse(reset);
             return;

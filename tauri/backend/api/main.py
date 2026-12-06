@@ -49,6 +49,7 @@ import tts_service
 from speech_service import SpeechInputManager
 from hotkey_service import GlobalHotkeyService
 from log_i18n import L, set_lang
+from remote_speaker import remote_speaker
 
 # ---------------------------------------------------------------- 日志
 logging.basicConfig(
@@ -529,6 +530,50 @@ async def ws_speech_input(ws: WebSocket):
             pass
 
 
+# ---------------------------------------------------------------- 局域网手机听书（仅本地控制端调用）
+class RemoteStopHandoffRequest(BaseModel):
+    disable: bool = False
+
+
+@app.post("/api/remote/enable")
+async def api_remote_enable():
+    return await remote_speaker.enable()
+
+
+@app.post("/api/remote/disable")
+async def api_remote_disable():
+    return await remote_speaker.disable()
+
+
+@app.get("/api/remote/status")
+async def api_remote_status():
+    return remote_speaker.status_snapshot()
+
+
+@app.post("/api/remote/stop_handoff")
+async def api_remote_stop_handoff(req: RemoteStopHandoffRequest):
+    snapshot = await remote_speaker.stop()
+    if req.disable:
+        await remote_speaker.disable()
+    return snapshot
+
+
+@app.post("/api/remote/control")
+async def api_remote_control(payload: dict):
+    await remote_speaker.handle_bridge_message(payload)
+    return {"ok": True}
+
+
+@app.websocket("/ws/remote-bridge")
+async def ws_remote_bridge(ws: WebSocket):
+    await remote_speaker.handle_bridge_ws(ws)
+
+
+@app.on_event("shutdown")
+async def _on_shutdown():
+    await remote_speaker.disable()
+
+
 # ---------------------------------------------------------------- 启动
 def _hide_console() -> None:
     """Windows 静默模式：隐藏当前控制台窗口（pythonw 启动时无窗口则无效但无害）。"""
@@ -561,7 +606,13 @@ def main(argv: list[str] | None = None) -> None:
     _hotkey.start()
     logger.info(L("api_start", host=args.host, port=args.port))
     import uvicorn
-    uvicorn.run(app, host=args.host, port=args.port, log_level="info")
+    uvicorn.run(
+        app,
+        host=args.host,
+        port=args.port,
+        log_level="info",
+        timeout_graceful_shutdown=1,
+    )
 
 
 if __name__ == "__main__":

@@ -49,6 +49,11 @@
     return r.width / logicalWidth;
   }
 
+  // 标点与章节标题匹配正则
+  const MAJOR_PUNCT_RE = /[。！？，、；：…—～,.!?;:…—\-）\)\]\}】」』》〉"'"]/;
+  const TERMINAL_PUNCTUATION = /[。！？…—」』）)\]"'".!?;:''"]$/;
+  const TITLE_HEADING_RE = /^(第[0-9一二三四五六七八九十百千]+[章回节卷部集篇顶幕期讲课]|chapter\s*\d+|section\s*\d+|part\s*\d+|[0-9]+[\.、．]\s*\S+|[一二三四五六七八九十]+[、\.．]\s*\S+|前言|序言|导言|引言|结语|后记|致谢|附录|目录|contents|preface|introduction|epilogue|appendix)/i;
+
   // 离屏 canvas 测量字符实际宽度（解决西语/英语字符宽度不统一导致高亮重叠）
   // 中文等宽字符不受影响；i/l/j 窄字符和 m/w 宽字符用 measureText 精确测量
   const _measureCanvas = document.createElement("canvas");
@@ -385,8 +390,13 @@
       charIndex = keep;
     }
 
-    // 按行检测标题：如果某行字体明显比下一行大（>20%），视为标题行，在末尾插入句号，
-    // 使 chunking 在标题后分段，朗读时有停顿。在 charIndex 里插入虚拟字符保持索引一致。
+    // 重置所有字符的 isHeading 标记
+    for (let i = 0; i < charIndex.length; i++) {
+      charIndex[i].isHeading = false;
+    }
+
+    // 按行检测标题：如果某行字体明显比下一行大（>15%），或明显比正文字号大，或匹配标题正则，视为标题行，
+    // 在末尾插入句号+停顿符，使 chunking 在标题后分段，朗读时有停顿。在 charIndex 里插入虚拟字符保持索引一致。
     const charIndexWithTitles = [];
     let lineStart = 0;
     while (lineStart < charIndex.length) {
@@ -396,37 +406,62 @@
       while (lineEnd < charIndex.length && Math.abs(charIndex[lineEnd].y - lineY) < 3) {
         lineEnd++;
       }
-      // 把当前行的字符加入
+
+      // 提取行文本
+      const lineChars = charIndex.slice(lineStart, lineEnd);
+      const lineText = lineChars.map(function (c) { return c.ch; }).join("").trim();
+      const nextSize = lineEnd < charIndex.length ? charIndex[lineEnd].size : 0;
+
+      // 判定是否是标题行：
+      // 1. 字号比下一行大 15% 以上
+      // 2. 字号比正文大 15% 以上
+      // 3. 匹配章节标题正则（第X章、Chapter X、数字序号等），且不超过40字，且不以句末标点结尾
+      const isTitleByNext = nextSize > 0 && lineSize > nextSize * 1.15;
+      const isTitleByBody = bodySizeForTitle > 0 && lineSize > bodySizeForTitle * 1.15;
+      const isTitleByPattern = lineText.length > 0 && lineText.length <= 40 &&
+        TITLE_HEADING_RE.test(lineText) && !TERMINAL_PUNCTUATION.test(lineText);
+      const isTitle = isTitleByNext || isTitleByBody || isTitleByPattern;
+
+      // 标记标题行所有字符
       for (let i = lineStart; i < lineEnd; i++) {
+        if (isTitle) {
+          charIndex[i].isHeading = true;
+        }
         charIndexWithTitles.push(charIndex[i]);
       }
-      // 检测是否是标题行：用正文字号作为基准（比正文大20%以上），
-      // 而非只比下一行（多级标题时相邻标题字号接近，会漏判）
-      if (lineEnd < charIndex.length) {
-        const nextSize = charIndex[lineEnd].size;
-        const isTitleByNext = lineSize > nextSize * 1.2;
-        const isTitleByBody = bodySizeForTitle > 0 && lineSize > bodySizeForTitle * 1.2;
-        if (isTitleByNext || isTitleByBody) {
-          // 插入一个 \u0001 占位符（正文绝对不会出现的不可见控制字符），
-          // 构建 fullText 时替换为"。\uE000"：句号负责断句，\uE000 是私有区标记，
-          // background chunking 后会把它转成 pause chunk（静音占位），offscreen 播放时等待对应时长。
-          // isVirtual 标记确保每轮重建前被过滤，不会残留污染。
+
+      if (isTitle && lineEnd < charIndex.length) {
+        const lastChar = charIndex[lineEnd - 1];
+        const alreadyHasPunct = TERMINAL_PUNCTUATION.test(lineText);
+        if (!alreadyHasPunct) {
           charIndexWithTitles.push({
-            ch: "\u0001",
-            x: charIndex[lineEnd - 1].x,
+            ch: "。",
+            x: lastChar.x,
             y: lineY,
             size: lineSize,
             canvasIdx: -1,
-            scaleX: charIndex[lineStart].scaleX || 2,
+            scaleX: lastChar.scaleX || 2,
             isVirtual: true,
+            isHeading: true,
           });
         }
+        charIndexWithTitles.push({
+          ch: "\uE000",
+          x: lastChar.x,
+          y: lineY,
+          size: lineSize,
+          canvasIdx: -1,
+          scaleX: lastChar.scaleX || 2,
+          isVirtual: true,
+          isHeading: true,
+        });
       }
+
       lineStart = lineEnd;
     }
     charIndex = charIndexWithTitles;
 
-    const canvasText = charIndex.map(function (c) { return c.ch === "\u0001" ? "。\uE000" : c.ch; }).join("");
+    const canvasText = charIndex.map(function (c) { return c.ch; }).join("");
     fullText = canvasText;
     domTextStart = -1;
 
@@ -760,11 +795,10 @@
   // ---------- 起始位置定位 ----------
   // 与 Play Books / Koodo 对齐：
   //   1. 用户拖拽选中了文字 → 从选中起点字符开始读
-  //   2. 没有选中 → 从视口内第一个可见字符往后找第一个大标点，从标点后开始
+  //   2. 没有选中 → 若视口首行为标题则从标题首字开始读，否则找第一个大标点后开始
   //
   // 微信读书是 canvas 渲染，window.getSelection() 拿不到 canvas 上的选区，
   // 所以用鼠标坐标 + 我们自己采集的 charIndex 坐标来反查选中起点。
-  const MAJOR_PUNCT_RE = /[。！？，、；：…—～,.!?;:…—\-）\)\]\}】」』》〉"'"]/;
 
   let mouseDownPos = null;
   let selectionStartCharIdx = null;
@@ -1082,6 +1116,24 @@
         postDomDebug(debug);
         return null;
       }
+      // 判定 DOM 视口首行是否为标题（若是标题，说明没有截断句子，从标题首字开始读）
+      const trimmedFirstLine = firstLineText.trim();
+      const isHeadingPattern = trimmedFirstLine.length > 0 && trimmedFirstLine.length <= 40 &&
+        TITLE_HEADING_RE.test(trimmedFirstLine) && !TERMINAL_PUNCTUATION.test(trimmedFirstLine);
+      const isHeadingInCharIndex = searchPos >= 0 && searchPos < charIndex.length && !!charIndex[searchPos].isHeading;
+      let isHeadingDomSize = false;
+      if (rows.length > 1 && rows[0].top && rows[1].top) {
+        if (rows[1].top - rows[0].top > 35 && trimmedFirstLine.length <= 30 && !TERMINAL_PUNCTUATION.test(trimmedFirstLine)) {
+          isHeadingDomSize = true;
+        }
+      }
+      if (isHeadingPattern || isHeadingInCharIndex || isHeadingDomSize) {
+        debug.step = "ok-heading";
+        debug.charOffset = searchPos;
+        debug.heading = true;
+        postDomDebug(debug);
+        return searchPos;
+      }
       // skipPunct=true 时（翻页后）直接从视口第一行开始，不往后找标点
       if (skipPunct) {
         debug.step = "ok-skip-punct";
@@ -1130,7 +1182,7 @@
       domDebug.tried = true;
       const domOffset = findViewportStartFromDom(skipPunct);
       domDebug.result = domOffset;
-      if (domOffset !== null && domOffset > 0) {
+      if (domOffset !== null && domOffset >= 0) {
         // DOM 定位成功，通过诊断日志输出
         window.postMessage({
           source: SOURCE, type: "debug-info",
@@ -1138,7 +1190,7 @@
         }, "*");
         return domOffset;
       }
-      domDebug.reason = domOffset === null ? "dom-returned-null" : "dom-returned-zero";
+      domDebug.reason = domOffset === null ? "dom-returned-null" : "dom-returned-negative";
     }
 
     const scrollY = window.scrollY || window.pageYOffset || 0;
@@ -1161,9 +1213,7 @@
 
     let firstVisible = -1;
     let checked = 0;
-    // 智能章节标题检测：用正文字号作为基准，而非只比第一行vs第二行。
-    // 先统计前200个字符的字号分布，找到出现频率最高的正文字号；
-    // 任何比正文字号大20%以上的行都是标题行（支持多级标题，如"三十而立"+"一"）。
+    // 智能正文字号统计：先统计前200个字符的字号分布，找到出现频率最高的正文字号
     const sizeCount = {};
     for (let i = 0; i < Math.min(200, charIndex.length); i++) {
       const c = charIndex[i];
@@ -1179,24 +1229,11 @@
         bodySize = parseFloat(s);
       }
     }
-    let firstLineY = null;
-    let firstLineSize = 0;
-    let skipFirstLine = false;
-    for (let i = 0; i < Math.min(100, charIndex.length); i++) {
-      const c = charIndex[i];
-      if (c.isVirtual || c.canvasIdx === -1) continue;
-      if (firstLineY === null) {
-        firstLineY = c.y;
-        firstLineSize = c.size;
-        if (bodySize > 0 && firstLineSize > bodySize * 1.2) skipFirstLine = true;
-        break;
-      }
-    }
 
     let debugCoords = [];
     for (let i = 0; i < charIndex.length; i++) {
       const c = charIndex[i];
-      // 跳过虚拟句号
+      // 跳过虚拟字符
       if (c.isVirtual || c.canvasIdx === -1) continue;
       checked++;
       const cv = canvasElements[c.canvasIdx];
@@ -1215,10 +1252,8 @@
       const charAbsLeft = cvDocLeft + c.x * cvRatio;
 
       if (i < 15) {
-        debugCoords.push({ i: i, ch: c.ch, canvasIdx: c.canvasIdx, y: Math.round(c.y), size: c.size, absTop: Math.round(charAbsTop), isTitle: skipFirstLine && Math.abs(c.y - firstLineY) < 3 });
+        debugCoords.push({ i: i, ch: c.ch, canvasIdx: c.canvasIdx, y: Math.round(c.y), size: c.size, absTop: Math.round(charAbsTop), isTitle: !!c.isHeading });
       }
-
-      // 章节标题行不跳过：检测到 heading 时从标题首字开始读（划选逻辑），标题后有 \u0001 占位符产生停顿
 
       if (charAbsTop >= scrollY - 5 && charAbsTop < scrollY + viewportH &&
           charAbsLeft >= -5 && charAbsLeft < viewportW + 5) {
@@ -1236,10 +1271,7 @@
             scrollY: Math.round(scrollY),
             viewportH: viewportH,
             baseDocTop: Math.round(baseDocTop),
-            firstLineY: firstLineY !== null ? Math.round(firstLineY) : null,
-            firstLineSize: firstLineSize,
-            secondLineSize: secondLineSize,
-            skipFirstLine: skipFirstLine,
+            bodySize: bodySize,
             baseRatio: baseRatio,
             firstVisible: firstVisible,
             checked: checked,
@@ -1474,16 +1506,43 @@
       return 0;
     }
 
-    // 检测到章节标题行（heading）：从标题首字开始读（划选逻辑），不往后找标点
-    if (skipFirstLine && firstVisible >= 0) {
+    // 检查视口首行是否为章节标题行（heading）
+    const startChar = charIndex[firstVisible];
+    const firstLineChars = [];
+    const firstY = startChar.y;
+    const firstCanvasIdx = startChar.canvasIdx;
+    for (let i = firstVisible; i < charIndex.length; i++) {
+      const c = charIndex[i];
+      if (c.isVirtual) continue;
+      if (c.canvasIdx !== firstCanvasIdx) break;
+      if (Math.abs(c.y - firstY) > 3) break;
+      firstLineChars.push(c);
+    }
+    const firstLineText = firstLineChars.map(function (c) { return c.ch; }).join("").trim();
+    const firstLineSize = startChar.size;
+
+    // 判定视口首行是否为标题：
+    // 1. 在 rebuildTextAndNotify 中已被判定为标题 (isHeading === true)
+    // 2. 字号比正文字号大 15% 以上
+    // 3. 匹配章节标题正则且未以句末标点结尾
+    const isHeadingByFlag = !!startChar.isHeading;
+    const isHeadingBySize = bodySize > 0 && firstLineSize > bodySize * 1.15;
+    const isHeadingByPattern = firstLineText.length > 0 && firstLineText.length <= 40 &&
+      TITLE_HEADING_RE.test(firstLineText) && !TERMINAL_PUNCTUATION.test(firstLineText);
+    const isFirstVisibleHeading = isHeadingByFlag || isHeadingBySize || isHeadingByPattern;
+
+    // 检测到章节标题行（heading）：说明这一页是从标题开始，没有句子从上一页被截断，
+    // 必须从标题首字开始朗读，绝不能跳过第一个标点！
+    if (isFirstVisibleHeading) {
       const okInfo = {
         result: "ok-heading",
         firstVisible: firstVisible,
-        firstChar: charIndex[firstVisible].ch,
+        firstChar: startChar.ch,
+        firstLine: firstLineText.slice(0, 30),
         charOffset: firstVisible,
         heading: true,
       };
-      console.log("[FewType] 视口定位成功(章节标题，从标题开始读)", JSON.stringify(okInfo));
+      console.log("[FewType] 视口以标题开头，从标题首字开始朗读", JSON.stringify(okInfo));
       window.postMessage({ source: SOURCE, type: "debug-info", result: okInfo }, "*");
       return firstVisible;
     }
@@ -1493,7 +1552,7 @@
       const okInfo = {
         result: "ok-skip-punct",
         firstVisible: firstVisible,
-        firstChar: charIndex[firstVisible].ch,
+        firstChar: startChar.ch,
         charOffset: firstVisible,
       };
       console.log("[FewType] 视口定位成功(翻页跳过标点)", JSON.stringify(okInfo));
@@ -1501,16 +1560,17 @@
       return firstVisible;
     }
 
+    // 常规正文页（无选区且非标题）：避免从上一页截断的半句断裂处读起，往后找第一个大标点后开始
     for (let i = firstVisible; i < charIndex.length; i++) {
       if (MAJOR_PUNCT_RE.test(charIndex[i].ch)) {
         const okInfo = {
           result: "ok",
           firstVisible: firstVisible,
-          firstChar: charIndex[firstVisible].ch,
+          firstChar: startChar.ch,
           punctAt: i,
           charOffset: i + 1,
         };
-        console.log("[FewType] 视口定位成功", JSON.stringify(okInfo));
+        console.log("[FewType] 视口定位成功(跳过截断半句)", JSON.stringify(okInfo));
         window.postMessage({ source: SOURCE, type: "debug-info", result: okInfo }, "*");
         return i + 1;
       }
