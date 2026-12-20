@@ -4,8 +4,9 @@
     <meta charset="UTF-8" />
     <title>Text Extraction Preview</title>
     <style>
-      /* ============ Moss Black 主题（与 launcher.py 对齐） ============ */
-      :root {
+      /* ============ Moss Black 主题（与主程序 index.css 对齐） ============ */
+      :root,
+      [data-theme="moss"] {
         --bg: #090D0A;        /* 窗口背景：深极客墨黑 */
         --card: #121A15;      /* 卡片/容器背景：暗苔绿黑 */
         --card2: #0B1E14;     /* 强调容器：HUD 绿黑 */
@@ -18,6 +19,7 @@
         --border: #27372D;    /* 边框 */
         --error: #F87171;     /* 错误红 */
         --warn: #F59E0B;      /* 警示黄 */
+        --glow: rgba(16, 185, 129, 0.25);
       }
       /* 主题跟随主程序（FewType 设置 → 通用偏好）：moss 为默认 :root，
          其余三套由 <html data-theme> 覆盖（popup.js 启动时读取 bridge /api/config） */
@@ -27,6 +29,7 @@
         --text: #16261E; --muted: #6B7F72; --muted2: #7D9386;
         --input: #FFFFFF; --border: #D5DFD8;
         --error: #DC2626; --warn: #D97706;
+        --glow: rgba(5, 150, 105, 0.25);
       }
       [data-theme="midnight"] {
         --bg: #031728; --card: #0A2138; --card2: #061B2F;
@@ -34,6 +37,7 @@
         --text: #EAF1F6; --muted: #6485A8; --muted2: #7E96AE;
         --input: #0E2A45; --border: #1C3A57;
         --error: #E05B5B; --warn: #E0A03C;
+        --glow: rgba(93, 147, 190, 0.25);
       }
       [data-theme="ember"] {
         --bg: #151311; --card: #1E1B18; --card2: #1A1713;
@@ -41,6 +45,7 @@
         --text: #F2ECE4; --muted: #8A7F72; --muted2: #968C7F;
         --input: #26221D; --border: #3A342C;
         --error: #E2574C; --warn: #E5D154;
+        --glow: rgba(192, 106, 53, 0.25);
       }
       body {
         width: 380px;
@@ -113,7 +118,7 @@
         transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
       }
       button:hover:not(:disabled) { border-color: var(--accent); }
-      button:active:not(:disabled) { background: var(--accent); color: #04120B; }
+      button:active:not(:disabled) { background: var(--accent); color: var(--bg); }
       button:disabled { cursor: not-allowed; opacity: 0.5; }
       select {
         flex: 1;
@@ -153,7 +158,7 @@
         color: var(--muted);
         background: var(--card2);
         border: 1px solid var(--accent);
-        box-shadow: 0 0 8px rgba(16, 185, 129, 0.15);
+        box-shadow: 0 0 8px var(--glow);
         border-radius: 8px;
         padding: 6px 10px;
         margin-bottom: 8px;
@@ -177,8 +182,8 @@
       .bridge-notice {
         font-size: 11px;
         color: var(--warn);
-        background: #1A1608;
-        border: 1px solid #4A3A12;
+        background: color-mix(in srgb, var(--warn) 12%, var(--card));
+        border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
         border-radius: 8px;
         padding: 6px 10px;
         margin-bottom: 8px;
@@ -226,6 +231,9 @@
         box-shadow: 0 8px 24px rgba(0,0,0,0.45);
         z-index: 1000;
         padding: 4px;
+      }
+      [data-theme="frost"] .voice-dd-menu {
+        box-shadow: 0 8px 24px rgba(15, 30, 20, 0.14);
       }
       .voice-dd-menu[hidden] { display: none; }
       .voice-option {
@@ -276,10 +284,10 @@
         color: var(--warn);
         margin-bottom: 8px;
         padding: 6px 9px;
-        background: rgba(245, 158, 11, 0.12);
+        background: color-mix(in srgb, var(--warn) 12%, transparent);
         border-radius: 7px;
-        border: 1px solid rgba(245, 158, 11, 0.55);
-        box-shadow: 0 0 8px rgba(245, 158, 11, 0.16);
+        border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
+        box-shadow: 0 0 8px color-mix(in srgb, var(--warn) 16%, transparent);
         max-height: 80px;
         opacity: 1;
         overflow: hidden;
@@ -290,11 +298,6 @@
           padding-top 1.5s ease,
           padding-bottom 1.5s ease,
           border-width 1.5s ease;
-      }
-      [data-theme="frost"] .refresh-hint {
-        background: rgba(217, 119, 6, 0.10);
-        border-color: rgba(217, 119, 6, 0.5);
-        box-shadow: 0 0 8px rgba(217, 119, 6, 0.12);
       }
       .refresh-hint .hint {
         color: inherit;
@@ -314,7 +317,7 @@
         left: 0;
         right: 0;
         bottom: 0;
-        background: rgba(9, 13, 10, 0.85);
+        background: color-mix(in srgb, var(--bg) 85%, transparent);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -358,7 +361,7 @@
         border-radius: 10px;
         padding: 10px;
         margin-bottom: 8px;
-        box-shadow: 0 0 10px rgba(16, 185, 129, 0.14);
+        box-shadow: 0 0 10px var(--glow);
       }
       .remote-header {
         display: flex;

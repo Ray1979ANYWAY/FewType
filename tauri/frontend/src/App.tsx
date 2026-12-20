@@ -4,7 +4,7 @@
  * 右侧卷帘日志抽屉（Curtain Drawer）：absolute 覆盖不挤压主界面，
  * 顶部微型绿色箭头按钮展开/收起，日志轮询后端 /api/logs
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Sidebar, { ViewKey } from "./components/Sidebar";
 import VoiceInput from "./components/VoiceInput";
 import EbookReader from "./components/EbookReader";
@@ -44,39 +44,83 @@ export default function App() {
   /** 界面主题（moss/frost/midnight/ember）：localStorage 持久化 + 后端 config 同步，
    *  挂到 <html data-theme> 切换整套 CSS 变量（index.css 四套 --t-*），DOM/布局零改动。
    *  后端为权威值：浏览器扩展打开时读取同一 config 的 theme 跟随换肤 */
+  const initialSavedThemeRef = useRef<string | null>(localStorage.getItem("fewtype.theme"));
   const [theme, setTheme] = useState<string>(
-    () => localStorage.getItem("fewtype.theme") || "moss"
+    () => initialSavedThemeRef.current || "moss"
   );
+  const latestThemeRef = useRef(theme);
+  const userChangedThemeRef = useRef(false);
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("fewtype.theme", theme);
   }, [theme]);
 
+  const syncThemeToBackend = (targetTheme: string) => {
+    let attempts = 0;
+    const push = () => {
+      if (latestThemeRef.current !== targetTheme) return;
+      updateConfig({ theme: targetTheme }).catch(() => {
+        attempts += 1;
+        if (attempts < 30 && latestThemeRef.current === targetTheme) {
+          window.setTimeout(push, 500);
+        }
+      });
+    };
+    push();
+  };
+
   /** 切换主题：本地即时生效 + 写后端 config（扩展跟随的权威值）+ 广播给 HUD 窗口实时同步 */
   const applyTheme = (t: string) => {
+    userChangedThemeRef.current = true;
+    latestThemeRef.current = t;
     setTheme(t);
-    void updateConfig({ theme: t }).catch(() => {});
+    syncThemeToBackend(t);
     emit("fewtype:theme", t).catch(() => {});
   };
 
   // 主题权威 = 主程序本地选择（localStorage）：
-  // - 本地已有选择 → 写回后端 config，保证扩展读到一致主题（扩展只读不写）
-  // - 本地从未选过（首次安装）→ 从后端 config 读默认值
-  // 不做 focus 同步：避免 config 默认 moss 反向覆盖用户已选主题（握手方向反 bug）
+  // - 本地已有选择 → 写回后端 config，保证扩展读到一致主题（后端启动慢时自动重试直到写入成功）
+  // - 本地从未选过（首次安装/重装迁移）→ 等待后端就绪后从后端 config 读默认值
   useEffect(() => {
     if (!inTauri()) return;
-    const saved = localStorage.getItem("fewtype.theme");
-    if (saved) {
-      void updateConfig({ theme: saved }).catch(() => {});
-      return;
-    }
-    getConfig()
-      .then((cfg) => {
-        if (cfg.theme && cfg.theme !== "moss") {
-          setTheme(cfg.theme);
-        }
-      })
-      .catch(() => {});
+    let cancelled = false;
+    let timer: number | undefined;
+    const saved = initialSavedThemeRef.current;
+    let attempts = 0;
+
+    const syncOnBoot = () => {
+      if (cancelled || userChangedThemeRef.current) return;
+      if (saved) {
+        updateConfig({ theme: saved }).catch(() => {
+          attempts += 1;
+          if (!cancelled && !userChangedThemeRef.current && attempts < 30) {
+            timer = window.setTimeout(syncOnBoot, 500);
+          }
+        });
+        return;
+      }
+      getConfig()
+        .then((cfg) => {
+          if (cancelled || userChangedThemeRef.current) return;
+          if (cfg.theme && cfg.theme !== "moss") {
+            latestThemeRef.current = cfg.theme;
+            setTheme(cfg.theme);
+          }
+        })
+        .catch(() => {
+          attempts += 1;
+          if (!cancelled && !userChangedThemeRef.current && attempts < 30) {
+            timer = window.setTimeout(syncOnBoot, 500);
+          }
+        });
+    };
+
+    syncOnBoot();
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
   }, []);
 
   // 自动更新：启动延迟检查 GitHub Releases，发现新版本弹窗

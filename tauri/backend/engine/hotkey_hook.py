@@ -35,10 +35,12 @@ _NORM_VK = {
 }
 _VK_NAME = {"ctrl": 0x11, "alt": 0x12, "win": 0x5B, "shift": 0x10}
 
-# ---- 双击 Ctrl 模式常量 ----
+# ---- 双击左 Ctrl 模式常量 ----
 DOUBLE_CTRL_TIMEOUT = 0.3  # 300ms 双击时间窗口
 KEYEVENTF_KEYUP = 0x0002   # keybd_event 释放标志
-VK_CONTROL = 0x11           # Ctrl 通用键码（左右 Ctrl 归一化后都是 0x11）
+VK_CONTROL = 0x11           # Ctrl 通用键码（组合键模式左右 Ctrl 归一化后都是 0x11）
+VK_LCONTROL = 0xA2          # 左 Ctrl 键码（双击模式仅监听左 Ctrl，避免与监听右 Ctrl 的应用冲突）
+VK_RCONTROL = 0xA3          # 右 Ctrl 键码
 
 # keybd_event 用于结束双击录音后补发 Ctrl 松开事件，
 # 避免系统因第一次 Ctrl 按下已传递、第二次松开被吞而认为 Ctrl 一直按着
@@ -87,7 +89,7 @@ class WinHotkey:
         """
         mode:
           - "combo": 组合键模式（默认），如 alt+win、ctrl+win
-          - "double_ctrl": 双击 Ctrl 模式，第二下长按讲话，松开发送
+          - "double_ctrl": 双击左 Ctrl 模式，第二下长按讲话，松开发送
         """
         self.mode = mode
         self._member_vks = set(_VK_NAME[m] for m in mods)
@@ -231,13 +233,14 @@ class WinHotkey:
             pass
 
     def _on_event_double_ctrl(self, vk_raw, down):
-        """双击 Ctrl 模式状态机（严格校验版）：第二下长按讲话，松开自动上屏。
+        """双击左 Ctrl 模式状态机（严格校验版）：仅监听左 Ctrl（0xA2），第二下长按讲话，松开自动上屏。
+        右 Ctrl（0xA3）完全放行不触发，避免与 Muse 等监听右 Ctrl 的应用冲突。
 
         【严格校验规则】
         第二次按下必须同时满足：
         1. 距离第一次松开的时间 > 50ms（排除键盘硬件按键抖动/重复码）
         2. 距离第一次按下的总时间 < 350ms（双击窗口）
-        3. 中间没有其他非修饰键干预
+        3. 中间没有其他非修饰键（或右 Ctrl）干预
 
         【状态机】
         idle → first_held（第一次按下，未松开）
@@ -246,17 +249,21 @@ class WinHotkey:
              → idle（第二次松开，结束）
 
         【吞键策略】
-        - 第一次按下/松开：不吞（保证 Ctrl+C/V 等正常组合键完全不受影响）
-        - 第二次按下/松开：吞（系统不知道第二次按下，避免触发 Ctrl 相关行为）
-        - 其他键：不吞
-        - 结束时补发 Ctrl 松开事件（第一次按下已传递给系统，第二次松开被吞，需清理状态）
+        - 第一次按下/松开：不吞（保证左 Ctrl+C/V 等正常组合键完全不受影响）
+        - 第二次按下/长按重复/松开：吞（系统不知道第二次按下，避免触发 Ctrl 相关行为）
+        - 右 Ctrl 及其他键：不吞
+        - 结束时补发左 Ctrl 松开事件（清理可能残留的左 Ctrl 按下状态）
         """
         vk = _NORM_VK.get(vk_raw, vk_raw)
-        is_ctrl = (vk == VK_CONTROL)
+        is_lctrl = (vk_raw == VK_LCONTROL)
         now = time.time()
 
-        if is_ctrl and down:
-            # ---- Ctrl 按下 ----
+        if is_lctrl and down:
+            # ---- 左 Ctrl 按下 ----
+            if self._dc_recording:
+                # 【录音中长按的自动重复事件】直接吞掉，保持录音且不污染状态机
+                return True
+
             if not self._dc_first_pressed:
                 # 【第一次真实按下】
                 self._dc_first_pressed = True
@@ -267,7 +274,7 @@ class WinHotkey:
                 return False
 
             elif not self._dc_first_released:
-                # 【按住不放的重复事件】第一次按下后还没松开，又收到 Ctrl 按下
+                # 【按住不放的重复事件】第一次按下后还没松开，又收到左 Ctrl 按下
                 # 这是 Windows 键盘自动重复，直接忽略，不更新时间戳
                 return False
 
@@ -282,7 +289,7 @@ class WinHotkey:
                 if (0.05 < time_since_release) and (time_since_first_press < 0.35) and not self._dc_other_key_intervened:
                     # 确认是真正的第二次双击长按！
                     logger.info(
-                        f"[hook-diag] 双击成立: press_dt={time_since_first_press*1000:.0f}ms "
+                        f"[hook-diag] 左Ctrl双击成立: press_dt={time_since_first_press*1000:.0f}ms "
                         f"rel_dt={time_since_release*1000:.0f}ms → RECORDING")
                     self._dc_recording = True
                     self.rec = True
@@ -294,7 +301,7 @@ class WinHotkey:
                 else:
                     # 不满足双击条件（太快/太慢/中间有其他键），重置为新的"第一次按下"
                     logger.info(
-                        f"[hook-diag] 双击校验失败: press_dt={time_since_first_press*1000:.0f}ms "
+                        f"[hook-diag] 左Ctrl双击校验失败: press_dt={time_since_first_press*1000:.0f}ms "
                         f"rel_dt={time_since_release*1000:.0f}ms "
                         f"intervened={self._dc_other_key_intervened} → 重置为第一次")
                     self._dc_first_pressed = True
@@ -304,11 +311,11 @@ class WinHotkey:
                     self._dc_other_key_intervened = False
                     return False
 
-        elif is_ctrl and not down:
-            # ---- Ctrl 松开 ----
+        elif is_lctrl and not down:
+            # ---- 左 Ctrl 松开 ----
             if self._dc_recording:
                 # 【第二次松开】结束录音
-                logger.info("[hook-diag] second release -> end recording/commit")
+                logger.info("[hook-diag] second LCTRL release -> end recording/commit")
                 self._dc_recording = False
                 self.rec = False
                 self._dc_first_pressed = False
@@ -317,9 +324,8 @@ class WinHotkey:
                     self.on_end()
                 except Exception:
                     pass
-                # 补发 Ctrl 松开事件：第一次按下已传递给系统，第二次松开被吞，
-                # 系统会认为 Ctrl 一直按着，补发一次松开清理状态
-                user32.keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0)
+                # 补发左 Ctrl 松开事件清理状态（指定 VK_LCONTROL，绝不触碰右 Ctrl）
+                user32.keybd_event(VK_LCONTROL, 0, KEYEVENTF_KEYUP, 0)
                 return True  # 吞掉第二次松开
 
             elif self._dc_first_pressed and not self._dc_first_released:
@@ -334,10 +340,10 @@ class WinHotkey:
                 return False
 
         else:
-            # ---- 其他键 ----
+            # ---- 其他键（含右 Ctrl 0xA3）----
             # 录音中按 Win 键：吞掉，防止开始菜单弹出抢焦点。
             # 焦点一丢，上屏就贴到搜索栏去了（用户实测 Cortana 窗口）。
-            # 【候选期不吞 Win】：双击状态机在"第一次 Ctrl 按下"后就进入候选态，
+            # 【候选期不吞 Win】：双击状态机在"第一次左 Ctrl 按下"后就进入候选态，
             # 而 Ctrl+Win 组合键（微信等应用）总是 Ctrl 先到 → Win 必被误吞。
             # 只有真正录音中才吞 Win；其余时刻（含候选期）一律放行。
             if vk in (0x5B, 0x5C):  # Win 左右
@@ -349,12 +355,12 @@ class WinHotkey:
                 if self._dc_recording:
                     return True  # 吞掉 Win 按下/松开，系统感知不到 Win 被按过
                 return False
-            # 忽略修饰键本身的切换码（shift/ctrl/alt），防止修饰键干扰双击检测
-            # 只有真正的字符键/功能键才取消双击资格
-            if vk not in (0x10, 0x11, 0x12):
+            # 忽略 Shift / Alt 本身的切换码，防止误碰修饰键干扰双击检测；
+            # 右 Ctrl（0xA3）以及真正的字符键/功能键会取消左 Ctrl 的双击资格（且右 Ctrl 完全放行不吞）
+            if vk_raw == VK_RCONTROL or vk not in (0x10, 0x11, 0x12):
                 if self._dc_first_pressed and not self._dc_recording:
                     self._dc_other_key_intervened = True
-            return False  # 其他键一律不吞
+            return False  # 右 Ctrl 及其他键一律不吞
 
 
     def _callback(self, nCode, wParam, lParam):
@@ -400,9 +406,9 @@ class WinHotkey:
             for vk, held in list(self._pressed.items()):
                 if held and vk in self._member_vks:
                     user32.keybd_event(vk, 0, KEYEVENTF_KEYUP, 0)
-            # 3) 双击 Ctrl 模式：第一次 Ctrl 按下已传给系统，退出时补发松开清理状态
+            # 3) 双击左 Ctrl 模式：退出时补发左 Ctrl 松开清理状态（不触碰右 Ctrl）
             if self._dc_first_pressed or self._dc_recording:
-                user32.keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0)
+                user32.keybd_event(VK_LCONTROL, 0, KEYEVENTF_KEYUP, 0)
         except Exception:
             pass
         self._proc = None

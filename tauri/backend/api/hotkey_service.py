@@ -4,7 +4,7 @@
 复用 FewType-bridge/hotkey_hook.py 的低层键盘钩子（WH_KEYBOARD_LL，纯 ctypes 无依赖）：
 
 - 组合键模式（alt+win / ctrl+win / alt+x…）：全部按下 → 开始录音；任一成员松开 → 停止
-- 双击 Ctrl 模式（double_ctrl）：第二下长按讲话，松开发送
+- 双击左 Ctrl 模式（double_ctrl）：仅监听左 Ctrl（0xA2），第二下长按讲话，松开发送
 - 录音完成（commit）后自动上屏：pyperclip 写剪贴板 + keybd_event 模拟 Ctrl+V
   （热键场景用户在其他应用里，必须由后端完成粘贴；上屏期间用 _ignore_all 避免钩子吞模拟键）
 

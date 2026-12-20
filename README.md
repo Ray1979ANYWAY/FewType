@@ -25,7 +25,7 @@ Voice typing (STT), ebook reading, long-text TTS and translation in one free Win
 
 1. Download the latest installer or portable zip from [Releases](https://github.com/Ray1979ANYWAY/FewType/releases).
 2. Run FewType, open **Settings**, and fill in your provider API key.
-3. Press your hotkey (set in Settings — Ctrl+Win or double-tap Ctrl) and speak; the text is typed where your cursor is.
+3. Press your hotkey (set in Settings — Ctrl+Win or double-tap Left Ctrl) and speak; the text is typed where your cursor is.
 4. For e-book reading, load the `FewType-extension` folder as an unpacked extension in Chrome/Edge — skip this if you don't read e-books.
 
 ### 📦 Tech Stack

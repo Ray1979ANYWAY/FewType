@@ -79,7 +79,7 @@ const dicts: Record<Lang, Record<string, string>> = {
     "voice.auto_commit": "自动粘贴到光标处（Ctrl+V）",
     "voice.auto_translate": "自动翻译",
     "voice.mode_note": "「忠实记录」不加额外提示词，转写最快；其他模式会做风格化改写。",
-    "voice.double_ctrl": "双击 Ctrl",
+    "voice.double_ctrl": "双击左 Ctrl",
 
     // 电子书朗读
     "ebook.checking": "正在检测扩展…",
@@ -215,7 +215,7 @@ const dicts: Record<Lang, Record<string, string>> = {
     "hotkey.mode_combo": "自定义组合键",
     "hotkey.mode_combo_placeholder": "在此按下组合键…",
     "hotkey.mode_combo_note": "点击框内，按下组合键即预览",
-    "hotkey.mode_double": "双击 Ctrl",
+    "hotkey.mode_double": "双击左 Ctrl",
     "hotkey.mode_double_note": "第二下长按说话，松开发送",
     "hotkey.need_modifier": "请至少包含一个修饰键（Ctrl / Alt / Win / Shift）",
     "hotkey.saved": "已保存，立即生效",
@@ -316,7 +316,7 @@ const dicts: Record<Lang, Record<string, string>> = {
     "voice.auto_commit": "自動貼上至游標處（Ctrl+V）",
     "voice.auto_translate": "自動翻譯",
     "voice.mode_note": "「忠實記錄」不加額外提示詞，轉寫最快；其他模式會做風格化改寫。",
-    "voice.double_ctrl": "連按兩下 Ctrl",
+    "voice.double_ctrl": "連按兩下左 Ctrl",
 
     "ebook.checking": "正在偵測擴充功能…",
     "ebook.ready": "擴充功能已連線",
@@ -447,7 +447,7 @@ const dicts: Record<Lang, Record<string, string>> = {
     "hotkey.mode_combo": "自訂組合鍵",
     "hotkey.mode_combo_placeholder": "在此按下組合鍵…",
     "hotkey.mode_combo_note": "點擊框內，按下組合鍵即預覽",
-    "hotkey.mode_double": "連按兩下 Ctrl",
+    "hotkey.mode_double": "連按兩下左 Ctrl",
     "hotkey.mode_double_note": "第二下按住說話，鬆手發送",
     "hotkey.need_modifier": "請至少包含一個修飾鍵（Ctrl / Alt / Win / Shift）",
     "hotkey.saved": "已儲存，立即生效",
@@ -545,7 +545,7 @@ const dicts: Record<Lang, Record<string, string>> = {
     "voice.auto_commit": "Auto-paste to cursor position (Ctrl+V)",
     "voice.auto_translate": "Auto-translate",
     "voice.mode_note": "Verbatim runs with no extra prompt — fastest transcription; other modes apply stylized rewriting.",
-    "voice.double_ctrl": "Double-press Ctrl",
+    "voice.double_ctrl": "Double-press Left Ctrl",
 
     "ebook.checking": "Checking extension…",
     "ebook.ready": "Extension connected",
@@ -676,7 +676,7 @@ const dicts: Record<Lang, Record<string, string>> = {
     "hotkey.mode_combo": "Custom Shortcut",
     "hotkey.mode_combo_placeholder": "Press combination here…",
     "hotkey.mode_combo_note": "Click the box and press the combination to preview",
-    "hotkey.mode_double": "Double-press Ctrl",
+    "hotkey.mode_double": "Double-press Left Ctrl",
     "hotkey.mode_double_note": "Hold the second press to talk, release to send",
     "hotkey.need_modifier": "At least one modifier key required (Ctrl / Alt / Win / Shift)",
     "hotkey.saved": "Saved — takes effect immediately",

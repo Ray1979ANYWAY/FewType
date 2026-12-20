@@ -861,28 +861,57 @@ function updateBridgeNotice(ok) {
   }
 }
 
-// 主题跟随主程序：读本地 bridge 的 /api/config 的 theme（moss/frost/midnight/ember），
-// 设置 <html data-theme>，popup.html 的 :root 覆盖变量随之换肤。
+// 主题跟随主程序：先立即应用本地缓存主题避免打开瞬间闪绿/离线回退，
+// 再读本地 bridge 的 /api/config 的 theme（moss/frost/midnight/ember），
+// 设置 <html data-theme> 并回写缓存。
 // 主程序为唯一切换入口（设置 → 通用偏好），扩展只跟随不改写。
+const THEME_CACHE_KEY = "fewtypeTheme";
+const VALID_THEMES = ["moss", "frost", "midnight", "ember"];
+let _themeBridgeBase = "";
+
+function applyThemeValue(t) {
+  if (typeof t === "string" && VALID_THEMES.includes(t)) {
+    document.documentElement.dataset.theme = t;
+    return true;
+  }
+  return false;
+}
+
+function restoreCachedTheme() {
+  try {
+    chrome.storage.local.get(THEME_CACHE_KEY, (st) => {
+      if (st && st[THEME_CACHE_KEY]) applyThemeValue(st[THEME_CACHE_KEY]);
+    });
+  } catch (e) {}
+}
+
 function applyBridgeTheme() {
+  const fetchConfig = (base) =>
+    fetch(base + "/api/config", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg) => {
+        if (cfg && applyThemeValue(cfg.theme)) {
+          try { chrome.storage.local.set({ [THEME_CACHE_KEY]: cfg.theme }); } catch (e) {}
+        }
+      });
+
+  if (_themeBridgeBase) {
+    fetchConfig(_themeBridgeBase).catch(() => {
+      _themeBridgeBase = "";
+      applyBridgeTheme();
+    });
+    return;
+  }
+
   ensureBridgeModule()
     .then(({ voxResolveBridgeUrl }) => voxResolveBridgeUrl())
     .then((base) => {
       if (!base) throw new Error("bridge unavailable");
-      return fetch(base + "/api/config", { cache: "no-store" });
-    })
-    .then((r) => (r.ok ? r.json() : null))
-    .then((cfg) => {
-      if (
-        cfg &&
-        typeof cfg.theme === "string" &&
-        ["moss", "frost", "midnight", "ember"].includes(cfg.theme)
-      ) {
-        document.documentElement.dataset.theme = cfg.theme;
-      }
+      _themeBridgeBase = base;
+      return fetchConfig(base);
     })
     .catch(() => {
-      // bridge 未启动/离线时保持默认 Moss
+      // bridge 未启动/离线时保留缓存或默认 Moss
     });
 }
 
@@ -1259,6 +1288,7 @@ function startPolling() {
   pollHandle = setInterval(() => {
     refreshReadingState();
     refreshRemoteStatus();
+    applyBridgeTheme();
   }, 2000);
 }
 
@@ -1266,6 +1296,7 @@ function startPolling() {
 const LAST_REMOTE_IP_KEY = "fewtypeLastRemoteIp";
 let currentRemoteState = { outputMode: "local", enabled: false, ips: [], port: 5011, token: "", phoneConnected: false };
 let lastRenderedQrUrl = "";
+let manualRemoteInPopup = false;
 
 function buildRemoteUrlForIp(ip) {
   if (!ip || !currentRemoteState.port || !currentRemoteState.token) return "";
@@ -1350,6 +1381,14 @@ function syncRemoteUI(res) {
   renderRemoteQrAndUrl();
 }
 
+function initRemoteStatusOnOpen() {
+  chrome.runtime.sendMessage({ type: "GET_REMOTE_STATUS", autoResetIfDisconnected: true }, (res) => {
+    if (chrome.runtime.lastError || !res) return;
+    if (manualRemoteInPopup) return;
+    syncRemoteUI(res);
+  });
+}
+
 function refreshRemoteStatus() {
   chrome.runtime.sendMessage({ type: "GET_REMOTE_STATUS" }, (res) => {
     if (chrome.runtime.lastError || !res) return;
@@ -1358,12 +1397,14 @@ function refreshRemoteStatus() {
 }
 
 function enableRemoteModeFromPopup() {
+  manualRemoteInPopup = true;
   const toggleBtn = document.getElementById("remoteToggle");
   if (toggleBtn) toggleBtn.disabled = true;
   setStatus(t("remoteStarting"));
   chrome.runtime.sendMessage({ type: "ENABLE_REMOTE_MODE" }, (res) => {
     if (toggleBtn) toggleBtn.disabled = false;
     if (chrome.runtime.lastError || !res || !res.ok) {
+      manualRemoteInPopup = false;
       const msg = (res && res.error) || (chrome.runtime.lastError && chrome.runtime.lastError.message) || t("unknownError");
       setStatus(t("remoteFailed")(msg), "error");
       return;
@@ -1374,6 +1415,7 @@ function enableRemoteModeFromPopup() {
 }
 
 function switchToLocalModeFromPopup() {
+  manualRemoteInPopup = false;
   const toggleBtn = document.getElementById("remoteToggle");
   if (toggleBtn) toggleBtn.disabled = true;
   chrome.runtime.sendMessage({ type: "SWITCH_TO_LOCAL_MODE", disable: true }, (res) => {
@@ -1541,6 +1583,7 @@ document.getElementById("clearLog").addEventListener("click", () => {
 // 正文的自动语言匹配必须在恢复偏好之后执行。
 UI_LOCALE = detectUiLanguage();
 applyUiLanguage();
+restoreCachedTheme();
 applyBridgeTheme();
 loadVoices().then(async () => {
   try {
@@ -1598,7 +1641,7 @@ async function maybeShowFirstOpenHint() {
 
 restoreLastRate();
 refreshReadingState();
-refreshRemoteStatus();
+initRemoteStatusOnOpen();
 maybeShowFirstOpenHint();
 startPolling();
 

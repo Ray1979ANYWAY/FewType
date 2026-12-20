@@ -117,7 +117,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     case "GET_REMOTE_STATUS": {
-      getRemoteStatus()
+      getRemoteStatus(message)
         .then((res) => sendResponse(res))
         .catch((e) => sendResponse({ ok: false, error: e.message || String(e) }));
       return true;

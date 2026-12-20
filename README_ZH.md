@@ -25,7 +25,7 @@ Languages: [English](README.md) | [简体中文](README_ZH.md) | [繁體中文](
 
 1. 从 [Releases](https://github.com/Ray1979ANYWAY/FewType/releases) 下载最新安装版或便携版。
 2. 运行 FewType，打开**设置**，填入服务商的 API Key。
-3. 按下快捷键（可在设置中自定义——Ctrl+Win 或双击 Ctrl）说话，文字将输入到光标所在处。
+3. 按下快捷键（可在设置中自定义——Ctrl+Win 或双击左 Ctrl）说话，文字将输入到光标所在处。
 4. 需要电子书朗读时，将 `FewType-extension` 文件夹作为"已解压的扩展程序"加载到 Chrome/Edge——不读电子书可跳过此步。
 
 ### 📦 技术栈

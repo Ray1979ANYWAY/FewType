@@ -1,6 +1,6 @@
 /**
  * 自定义快捷键弹窗（对应 Tk 版 open_stt_hotkey_dialog）
- * - 两种模式：自定义组合键（按键捕获预览）/ 双击长按 Control
+ * - 两种模式：自定义组合键（按键捕获预览）/ 双击长按左 Control
  * - 组合键必须至少包含一个修饰键（Ctrl / Alt / Win / Shift）
  */
 import { useEffect, useState } from "react";
@@ -153,7 +153,7 @@ export default function HotkeyDialog({
               onKeyDown={onKeyDown}
               onKeyUp={onKeyUp}
               placeholder={t("hotkey.mode_combo_placeholder")}
-              className={`w-[180px] rounded-xl border bg-card px-3 py-2 text-center text-[16.1px] font-bold text-accent2 outline-none ${
+              className={`w-[220px] rounded-xl border bg-card px-3 py-2 text-center text-[16.1px] font-bold text-accent2 outline-none ${
                 mode === "combo"
                   ? "border-accent focus:border-accent2"
                   : "border-border/40 text-muted"
@@ -165,7 +165,7 @@ export default function HotkeyDialog({
           ) : null}
         </div>
 
-        {/* 模式 2：双击长按 Control */}
+        {/* 模式 2：双击长按左 Control */}
         <div className={cardCls(mode === "double_ctrl")}>
           <label className="flex items-center gap-2 text-[13.8px] text-text">
             <input

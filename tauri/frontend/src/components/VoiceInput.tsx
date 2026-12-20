@@ -49,7 +49,7 @@ function targetLangLabel(lang: string, o: { value: string; zh: string; hant: str
   return o.zh;
 }
 
-/** 快捷键显示：double_ctrl → 双击 Ctrl；alt+win → ALT + WIN */
+/** 快捷键显示：double_ctrl → 双击左 Ctrl；alt+win → ALT + WIN */
 function hotkeyDisplay(combo: string): string {
   if ((combo || "").trim().toLowerCase() === "double_ctrl") return "double_ctrl"; // 由调用方 t() 翻译
   const names: Record<string, string> = {

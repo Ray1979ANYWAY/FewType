@@ -321,6 +321,7 @@ export async function enableRemoteMode() {
 
 export async function switchRemoteToLocal(options = {}) {
   const disableLan = options.disable !== false;
+  const resumeLocal = options.resumeLocal !== false;
   const base = await voxResolveBridgeUrl();
   let handoff = null;
 
@@ -343,7 +344,7 @@ export async function switchRemoteToLocal(options = {}) {
   closeRemoteBridgeWs();
 
   let resumed = false;
-  if (handoff && handoff.isReading && Array.isArray(handoff.chunks) && handoff.chunks.length > 0) {
+  if (resumeLocal && handoff && handoff.isReading && Array.isArray(handoff.chunks) && handoff.chunks.length > 0) {
     const remain = handoff.chunks.slice(handoff.currentIndex || 0);
     if (remain.length > 0) {
       await ensureOffscreenDocument();
@@ -364,10 +365,15 @@ export async function switchRemoteToLocal(options = {}) {
   return { ok: true, outputMode: "local", resumed };
 }
 
-export async function getRemoteStatus() {
+export async function getRemoteStatus(options = {}) {
   const outputMode = await getOutputMode();
   const base = await voxResolveBridgeUrl();
   if (!base) {
+    if (options.autoResetIfDisconnected && outputMode === "remote") {
+      await setOutputMode("local");
+      closeRemoteBridgeWs();
+      return { ok: false, outputMode: "local", bridgeOnline: false, enabled: false };
+    }
     return { ok: false, outputMode, bridgeOnline: false, enabled: false };
   }
   try {
@@ -381,6 +387,26 @@ export async function getRemoteStatus() {
       await setOutputMode("local");
       closeRemoteBridgeWs();
       return { ok: true, outputMode: "local", bridgeOnline: true, ...status };
+    }
+    // 手机确实连着时，强制保持/同步为 remote 模式（含扩展重载恢复场景）
+    if (status.enabled && status.phoneConnected) {
+      if (outputMode !== "remote") {
+        await setOutputMode("remote");
+        ensureRemoteBridgeWs(base).catch(() => {});
+      }
+      return { ok: true, outputMode: "remote", bridgeOnline: true, ...status };
+    }
+    // popup 打开时若手机未连接：默认回到 PC 模式且不自动接续外放（避免弹开插件突然出声）
+    if (options.autoResetIfDisconnected && !status.phoneConnected && (outputMode === "remote" || status.enabled)) {
+      await switchRemoteToLocal({ disable: true, resumeLocal: false });
+      return {
+        ok: true,
+        outputMode: "local",
+        bridgeOnline: true,
+        ...status,
+        enabled: false,
+        phoneConnected: false,
+      };
     }
     return { ok: true, outputMode, bridgeOnline: true, ...status };
   } catch (e) {
